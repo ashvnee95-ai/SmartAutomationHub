@@ -13,6 +13,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -26,10 +27,19 @@ jobs:
       - name: Extract project
         run: unzip -q SmartAutomationHub_Auth_Update.zip -d extracted
 
-      - name: Show MainActivity source
+      - name: Fix Kotlin compile errors
         run: |
-          echo "===== MainActivity.kt ====="
-          find extracted -name MainActivity.kt -print -exec cat {} \;
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("extracted/app/src/main/java/com/smartautomationhub/MainActivity.kt")
+          s = p.read_text(encoding="utf-8")
+          s = s.replace("singleLine = true", "setSingleLine(true)")
+          s = s.replace(
+              "SecureCredentialStore.create(this, u, p)",
+              "SecureCredentialStore.create(this@MainActivity, u, p)"
+          )
+          p.write_text(s, encoding="utf-8")
+          PY
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
