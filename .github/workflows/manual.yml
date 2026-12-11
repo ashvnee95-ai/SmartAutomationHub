@@ -1,27 +1,60 @@
 
-plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
-}
+name: Build SmartAutomationHub APK
 
-android {
-    namespace = "com.smartautomationhub"
-    compileSdk = 35
+on:
+  push:
+    branches:
+      - ashvnee95-ai-patch-1
+  workflow_dispatch:
 
-    defaultConfig {
-        applicationId = "com.smartautomationhub"
-        minSdk = 26
-        targetSdk = 35
-        versionCode = 1
-        versionName = "0.1"
-    }
+permissions:
+  contents: read
 
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
+jobs:
+  build:
+    runs-on: ubuntu-latest
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Extract project
+        run: unzip -q SmartAutomationHub_Auth_Update.zip -d extracted
+
+      - name: Fix Kotlin compile errors
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("extracted/app/src/main/java/com/smartautomationhub/MainActivity.kt")
+          s = p.read_text(encoding="utf-8")
+          s = s.replace("singleLine = true", "setSingleLine(true)")
+          s = s.replace(
+              "SecureCredentialStore.create(this, u, p)",
+              "SecureCredentialStore.create(this@MainActivity, u, p)"
+          )
+          p.write_text(s, encoding="utf-8")
+          PY
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build APK
+        run: |
+          PROJECT_DIR="$(dirname "$(find extracted -name settings.gradle.kts -o -name settings.gradle | head -n 1)")"
+          gradle -p "$PROJECT_DIR" :app:assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SmartAutomationHub-APK
+          path: extracted/**/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          
