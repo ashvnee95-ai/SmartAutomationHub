@@ -159,6 +159,7 @@ jobs:
 
 
       
+      
       - name: Fix Kotlin compatibility and persistent login
         run: |
           set -e
@@ -169,21 +170,35 @@ jobs:
           p = Path("extracted/app/src/main/java/com/smartautomationhub/MainActivity.kt")
           s = p.read_text(encoding="utf-8")
 
+          # Kotlin compatibility fixes
           s = s.replace("singleLine = true", "setSingleLine(true)")
           s = s.replace("ACTION_PRIVATE_DNS_SETTINGS", "ACTION_WIRELESS_SETTINGS")
 
-          s = s.replace(
-              "SecureCredentialStore.create(this, u, pass)",
-              "SecureCredentialStore.create(this@MainActivity, u, pass)"
-          )
-          s = s.replace(
-              "SecureCredentialStore.create(this,user,pass)",
-              "SecureCredentialStore.create(this@MainActivity,user,pass)"
+          # Register and login success: save session
+          token_line = "sessionToken = UUID.randomUUID().toString()"
+          count = s.count(token_line)
+
+          if count != 2:
+              raise Exception(f"Expected 2 login/register token lines, found {count}")
+
+          def save_session(match):
+              indent = match.group(1)
+              return (
+                  match.group(0) + "\n" +
+                  indent + 'getSharedPreferences("smart_hub_session", MODE_PRIVATE)' + "\n" +
+                  indent + '    .edit().putBoolean("logged_in", true).apply()'
+              )
+
+          s = re.sub(
+              r"(?m)^([ \t]*)sessionToken = UUID\.randomUUID\(\)\.toString\(\)$",
+              save_session,
+              s
           )
 
-          old = "if (SecureCredentialStore.hasAccount(this)) showLogin() else showRegister()"
+          # App startup: restore saved login
+          old_start = "if (SecureCredentialStore.hasAccount(this)) showLogin() else showRegister()"
 
-          new = '''if (getSharedPreferences("smart_hub_session", MODE_PRIVATE).getBoolean("logged_in", false)) {
+          new_start = '''if (getSharedPreferences("smart_hub_session", MODE_PRIVATE).getBoolean("logged_in", false)) {
               sessionToken = UUID.randomUUID().toString()
               showDashboard()
           } else if (SecureCredentialStore.hasAccount(this)) {
@@ -192,49 +207,27 @@ jobs:
               showRegister()
           }'''
 
-          if old not in s:
+          if old_start not in s:
               raise Exception("Login startup code not found")
 
-          s = s.replace(old, new, 1)
+          s = s.replace(old_start, new_start, 1)
 
-          token_line = "sessionToken = UUID.randomUUID().toString()"
-          marker = "__SMART_HUB_STARTUP_TOKEN__"
-
-          if token_line not in s:
-              raise Exception("Session token code not found")
-
-          # Startup token ko alag rakho
-          s = s.replace(token_line, marker, 1)
-
-          # Login/register success par session save karo
-          if token_line not in s:
-              raise Exception("Login success token assignment not found")
-
-          save_line = '''sessionToken = UUID.randomUUID().toString()
-                          getSharedPreferences("smart_hub_session", MODE_PRIVATE)
-                              .edit().putBoolean("logged_in", true).apply()'''
-
-          s = s.replace(token_line, save_line)
-
-          # Startup token restore karo
-          s = s.replace(marker, token_line, 1)
-
-          # Logout par saved session clear karo
-          logout_pattern = r"sessionToken\s*=\s*null"
-          if re.search(logout_pattern, s):
-              s = re.sub(
-                  logout_pattern,
-                  '''sessionToken = null
+          # Logout: clear saved session
+          old_logout = "setOnClickListener { sessionToken = null; showLogin() }"
+          new_logout = '''setOnClickListener {
+                  sessionToken = null
                   getSharedPreferences("smart_hub_session", MODE_PRIVATE)
-                      .edit().remove("logged_in").apply()''',
-                  s,
-                  count=1
-              )
-          else:
-              raise Exception("Logout session code not found")
+                      .edit().remove("logged_in").apply()
+                  showLogin()
+              }'''
+
+          if old_logout not in s:
+              raise Exception("Logout code not found")
+
+          s = s.replace(old_logout, new_logout, 1)
 
           p.write_text(s, encoding="utf-8")
-          print("Smart Hub compatibility and login patch completed")
+          print("Persistent login patch completed successfully")
           PYCODE
           
       - name: Set up Gradle
