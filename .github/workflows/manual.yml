@@ -159,7 +159,6 @@ jobs:
 
 
       
-      
       - name: Fix Kotlin compatibility and persistent login
         run: |
           set -e
@@ -167,19 +166,23 @@ jobs:
           from pathlib import Path
           import re
 
+          # Use the verified repository source instead of the older ZIP copy
+          source = Path("app/src/main/java/com/smartautomationhub/MainActivity.kt")
           p = Path("extracted/app/src/main/java/com/smartautomationhub/MainActivity.kt")
+          if not source.exists():
+              raise Exception("Verified MainActivity.kt source file not found")
+          p.parent.mkdir(parents=True, exist_ok=True)
+          p.write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
           s = p.read_text(encoding="utf-8")
 
           # Kotlin compatibility fixes
           s = s.replace("singleLine = true", "setSingleLine(true)")
           s = s.replace("ACTION_PRIVATE_DNS_SETTINGS", "ACTION_WIRELESS_SETTINGS")
 
-          # Register and login success: save session
+          # Save session after successful registration and login
           token_line = "sessionToken = UUID.randomUUID().toString()"
-          count = s.count(token_line)
-
-          if count != 2:
-              raise Exception(f"Expected 2 login/register token lines, found {count}")
+          if s.count(token_line) != 2:
+              raise Exception("Login/Register code does not match verified source")
 
           def save_session(match):
               indent = match.group(1)
@@ -195,8 +198,10 @@ jobs:
               s
           )
 
-          # App startup: restore saved login
+          # Restore login when app opens again
           old_start = "if (SecureCredentialStore.hasAccount(this)) showLogin() else showRegister()"
+          if old_start not in s:
+              raise Exception("Login startup code not found")
 
           new_start = '''if (getSharedPreferences("smart_hub_session", MODE_PRIVATE).getBoolean("logged_in", false)) {
               sessionToken = UUID.randomUUID().toString()
@@ -207,13 +212,13 @@ jobs:
               showRegister()
           }'''
 
-          if old_start not in s:
-              raise Exception("Login startup code not found")
-
           s = s.replace(old_start, new_start, 1)
 
-          # Logout: clear saved session
+          # Clear session only on explicit logout
           old_logout = "setOnClickListener { sessionToken = null; showLogin() }"
+          if old_logout not in s:
+              raise Exception("Logout code not found")
+
           new_logout = '''setOnClickListener {
                   sessionToken = null
                   getSharedPreferences("smart_hub_session", MODE_PRIVATE)
@@ -221,14 +226,12 @@ jobs:
                   showLogin()
               }'''
 
-          if old_logout not in s:
-              raise Exception("Logout code not found")
-
           s = s.replace(old_logout, new_logout, 1)
 
           p.write_text(s, encoding="utf-8")
           print("Persistent login patch completed successfully")
           PYCODE
+
           
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
