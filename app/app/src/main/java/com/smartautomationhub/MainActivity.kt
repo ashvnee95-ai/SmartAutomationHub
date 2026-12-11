@@ -62,7 +62,7 @@ class MainActivity : Activity() {
     private fun field(hintText: String, password: Boolean = false): EditText = EditText(this).apply {
         hint = hintText
         textSize = 16f
-        setSingleLine(true)
+        singleLine = true
         if (password) inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
         else inputType = android.text.InputType.TYPE_CLASS_TEXT
         setPadding(14, 8, 14, 8)
@@ -90,7 +90,7 @@ class MainActivity : Activity() {
                 if (p.length < 8) { toast("पासवर्ड कम से कम 8 अक्षर का रखें"); return@setOnClickListener }
                 if (p != confirm.text.toString()) { toast("दोनों पासवर्ड एक जैसे नहीं हैं"); return@setOnClickListener }
                 try {
-                    SecureCredentialStore.create(this@MainActivity, u, p)
+                    SecureCredentialStore.create(this, u, p)
                     sessionToken = UUID.randomUUID().toString()
                     showDashboard()
                 } catch (e: Exception) { toast("अकाउंट नहीं बन पाया। दोबारा कोशिश करें।") }
