@@ -157,12 +157,15 @@ jobs:
           base64 -d /tmp/smart-hub-patch.zip.b64 > /tmp/smart-hub-patch.zip
           unzip -oq /tmp/smart-hub-patch.zip -d extracted
 
-      - name: Fix Kotlin compile compatibility
+
+      - name: Fix Kotlin compatibility and persistent login
         run: |
           python3 - <<'PYCODE'
           from pathlib import Path
+
           p = Path("extracted/app/src/main/java/com/smartautomationhub/MainActivity.kt")
           s = p.read_text(encoding="utf-8")
+
           s = s.replace("singleLine = true", "setSingleLine(true)")
           s = s.replace("ACTION_PRIVATE_DNS_SETTINGS", "ACTION_WIRELESS_SETTINGS")
           s = s.replace(
@@ -173,8 +176,43 @@ jobs:
               "SecureCredentialStore.create(this,user,pass)",
               "SecureCredentialStore.create(this@MainActivity,user,pass)"
           )
+
+          old = "if (SecureCredentialStore.hasAccount(this)) showLogin() else showRegister()"
+          new = '''if (getSharedPreferences("smart_hub_session", MODE_PRIVATE).getBoolean("logged_in", false)) {
+              sessionToken = UUID.randomUUID().toString()
+              showDashboard()
+          } else if (SecureCredentialStore.hasAccount(this)) {
+              showLogin()
+          } else {
+              showRegister()
+          }'''
+
+          assert s.count(old) == 1, "Login startup code did not match"
+          s = s.replace(old, new, 1)
+
+          old = "sessionToken = UUID.randomUUID().toString()"
+          new = '''sessionToken = UUID.randomUUID().toString()
+                          getSharedPreferences("smart_hub_session", MODE_PRIVATE)
+                              .edit().putBoolean("logged_in", true).apply()'''
+
+          assert s.count(old) == 2, "Login success code did not match"
+          s = s.replace(old, new)
+
+          old = "setOnClickListener { sessionToken = null; showLogin() }"
+          new = '''setOnClickListener {
+                  sessionToken = null
+                  getSharedPreferences("smart_hub_session", MODE_PRIVATE)
+                      .edit().remove("logged_in").apply()
+                  showLogin()
+              }'''
+
+          assert s.count(old) == 1, "Logout code did not match"
+          s = s.replace(old, new, 1)
+
           p.write_text(s, encoding="utf-8")
+          print("Persistent login patch applied successfully")
           PYCODE
+
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
