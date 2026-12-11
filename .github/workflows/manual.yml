@@ -164,6 +164,7 @@ jobs:
           p = Path("extracted/app/src/main/java/com/smartautomationhub/MainActivity.kt")
           s = p.read_text(encoding="utf-8")
           s = s.replace("singleLine = true", "setSingleLine(true)")
+          s = s.replace("ACTION_PRIVATE_DNS_SETTINGS", "ACTION_WIRELESS_SETTINGS")
           s = s.replace(
               "SecureCredentialStore.create(this, u, pass)",
               "SecureCredentialStore.create(this@MainActivity, u, pass)"
