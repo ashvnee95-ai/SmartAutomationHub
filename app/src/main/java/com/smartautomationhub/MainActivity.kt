@@ -159,6 +159,8 @@ class MainActivity : Activity() {
                 setOnClickListener { openFeature(item.first) }
             }
             card.addView(TextView(this).apply { text = item.first; textSize = 18f; setTextColor(0xFF111827.toInt()) })
+            card.isClickable = true
+card.isFocusable = true
             card.addView(TextView(this).apply { text = item.second; textSize = 14f; setTextColor(0xFF4B5563.toInt()); setPadding(0, 6, 0, 0) })
             card.addView(TextView(this).apply { text = "अभी सेटअप बाकी है"; textSize = 12f; setTextColor(0xFF64748B.toInt()); setPadding(0, 8, 0, 0) })
             root.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = 14 })
