@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -41,6 +41,17 @@ jobs:
           p.write_text(s, encoding="utf-8")
           PY
 
+      - name: Save app source in GitHub
+        run: |
+          cp -a extracted/app ./app
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app
+          if ! git diff --cached --quiet; then
+            git commit -m "Add SmartAutomationHub Android source"
+            git push origin HEAD:ashvnee95-ai-patch-1
+          fi
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -48,13 +59,11 @@ jobs:
 
       - name: Build APK
         run: |
-          PROJECT_DIR="$(dirname "$(find extracted -name settings.gradle.kts -o -name settings.gradle | head -n 1)")"
-          gradle -p "$PROJECT_DIR" :app:assembleDebug
+          gradle -p extracted :app:assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: SmartAutomationHub-APK
-          path: extracted/**/app/build/outputs/apk/debug/*.apk
+          path: extracted/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-          
