@@ -1,6 +1,9 @@
 package com.smartautomationhub
 
 import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.os.Bundle
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -153,6 +156,7 @@ class MainActivity : Activity() {
                 setPadding(18, 14, 18, 14)
                 setBackgroundColor(0xFFFFFFFF.toInt())
                 elevation = 3f
+                setOnClickListener { openFeature(item.first) }
             }
             card.addView(TextView(this).apply { text = item.first; textSize = 18f; setTextColor(0xFF111827.toInt()) })
             card.addView(TextView(this).apply { text = item.second; textSize = 14f; setTextColor(0xFF4B5563.toInt()); setPadding(0, 6, 0, 0) })
@@ -168,9 +172,33 @@ class MainActivity : Activity() {
             textSize = 12f
             setTextColor(0xFF92400E.toInt())
             setPadding(4, 12, 4, 12)
+            private fun openFeature(feature: String) {
+    android.app.AlertDialog.Builder(this)
+        .setTitle(feature)
+        .setMessage("इस फीचर का पूरा सेटअप अगले कोड अपडेट में जोड़ा जाएगा।")
+        .setPositiveButton("ठीक है", null)
+        .show()
+            }
         }, matchWrap())
     }
+private fun openFeature(feature: String) {
+    val message = when (feature) {
+        "Ad Blocker" -> "Private DNS से विज्ञापन कम करने में मदद मिलेगी।"
+        "Multi-Window Manager" -> "Recent Apps में जाकर Split Screen चुनें।"
+        "Gmail Smart Cleaner" -> "Gmail अनुमति मिलने पर प्रमोशनल ईमेल अलग किए जा सकेंगे।"
+        "Download Manager" -> "डाउनलोड मैनेजमेंट का सेटअप आगे जोड़ा जाएगा।"
+        "Duplicate File Cleaner" -> "फाइल जाँचने के बाद ही डिलीट की जाएगी।"
+        "Anti-Theft Protection" -> "फोन खोजने के लिए Google Find Hub खोलें।"
+        "Background Audio Recording" -> "रिकॉर्डिंग के लिए माइक्रोफोन अनुमति और नोटिफिकेशन जरूरी हैं।"
+        else -> "वीडियो रिकॉर्डिंग के लिए कैमरा अनुमति और नोटिफिकेशन जरूरी हैं।"
+    }
 
+    android.app.AlertDialog.Builder(this)
+        .setTitle(feature)
+        .setMessage(message)
+        .setPositiveButton("ठीक है", null)
+        .show()
+}
     private fun matchWrap() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
 }
