@@ -173,9 +173,7 @@ class MainActivity : Activity() {
             setTextColor(0xFF92400E.toInt())
             setPadding(4, 12, 4, 12)
     android.app.AlertDialog.Builder(this)
-        .setTitle(feature)
-        
-        }, matchWrap())
+    }, matchWrap())
     }
 private fun openFeature(feature: String) {
     val message = when (feature) {
