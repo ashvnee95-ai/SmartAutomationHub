@@ -25,32 +25,27 @@ jobs:
           java-version: '17'
 
       - name: Extract project
-        run: unzip -q SmartAutomationHub_Auth_Update.zip -d extracted
+        run: |
+          unzip -q SmartAutomationHub_Auth_Update.zip -d extracted
+          mkdir -p extracted/app
+          cp -a app/. extracted/app/
 
       - name: Fix Kotlin compile errors
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          p = Path("app/src/main/java/com/smartautomationhub/MainActivity.kt")
+
+          p = Path("extracted/app/src/main/java/com/smartautomationhub/MainActivity.kt")
           s = p.read_text(encoding="utf-8")
+
           s = s.replace("singleLine = true", "setSingleLine(true)")
           s = s.replace(
               "SecureCredentialStore.create(this, u, p)",
               "SecureCredentialStore.create(this@MainActivity, u, p)"
           )
+
           p.write_text(s, encoding="utf-8")
           PY
-
-      - name: Save app source in GitHub
-        run: |
-          cp -a extracted/app ./app
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add app
-          if ! git diff --cached --quiet; then
-            git commit -m "Add SmartAutomationHub Android source"
-            git push origin HEAD:ashvnee95-ai-patch-1
-          fi
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
