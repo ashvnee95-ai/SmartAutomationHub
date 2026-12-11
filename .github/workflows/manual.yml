@@ -26,6 +26,11 @@ jobs:
       - name: Extract project
         run: unzip -q SmartAutomationHub_Auth_Update.zip -d extracted
 
+      - name: Show MainActivity source
+        run: |
+          echo "===== MainActivity.kt ====="
+          find extracted -name MainActivity.kt -print -exec cat {} \;
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -42,3 +47,4 @@ jobs:
           name: SmartAutomationHub-APK
           path: extracted/**/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+          
