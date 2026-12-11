@@ -174,10 +174,7 @@ class MainActivity : Activity() {
             setPadding(4, 12, 4, 12)
     android.app.AlertDialog.Builder(this)
         .setTitle(feature)
-        .setMessage("इस फीचर का पूरा सेटअप अगले कोड अपडेट में जोड़ा जाएगा।")
-        .setPositiveButton("ठीक है", null)
-        .show()
-            }
+        
         }, matchWrap())
     }
 private fun openFeature(feature: String) {
