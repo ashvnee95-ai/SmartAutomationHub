@@ -195,7 +195,7 @@ jobs:
                           getSharedPreferences("smart_hub_session", MODE_PRIVATE)
                               .edit().putBoolean("logged_in", true).apply()'''
 
-          assert s.count(old) == 2, "Login success code did not match"
+          assert s.count(old) == 3, "Login success code did not match"
           s = s.replace(old, new)
 
           old = "setOnClickListener { sessionToken = null; showLogin() }"
