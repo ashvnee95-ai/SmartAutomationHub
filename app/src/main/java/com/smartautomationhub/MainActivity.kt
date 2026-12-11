@@ -172,7 +172,6 @@ class MainActivity : Activity() {
             textSize = 12f
             setTextColor(0xFF92400E.toInt())
             setPadding(4, 12, 4, 12)
-            private fun openFeature(feature: String) {
     android.app.AlertDialog.Builder(this)
         .setTitle(feature)
         .setMessage("इस फीचर का पूरा सेटअप अगले कोड अपडेट में जोड़ा जाएगा।")
