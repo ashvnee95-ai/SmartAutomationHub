@@ -31,7 +31,7 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          p = Path("extracted/app/src/main/java/com/smartautomationhub/MainActivity.kt")
+          p = Path("app/src/main/java/com/smartautomationhub/MainActivity.kt")
           s = p.read_text(encoding="utf-8")
           s = s.replace("singleLine = true", "setSingleLine(true)")
           s = s.replace(
