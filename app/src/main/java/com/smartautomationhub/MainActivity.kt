@@ -62,8 +62,8 @@ class MainActivity : Activity() {
     private fun showLanguagePicker() {
         baseScreen("Smart Automation Hub")
         addText(t("अपनी भाषा चुनें","Choose your language"), 20f)
-        addButton("हिंदी") { saveLanguage("hi"); routeToAuth() }
-        addButton("English") { saveLanguage("en"); routeToAuth() }
+        addButton("हिंदी") { saveLanguage("hi"); if (sessionToken != null) showDashboard() else routeToAuth() }
+        addButton("English") { saveLanguage("en"); if (sessionToken != null) showDashboard() else routeToAuth() }
     }
     private fun saveLanguage(value: String) {
         language = value
@@ -250,8 +250,21 @@ class MainActivity : Activity() {
     }
 
     private val VIDEO_PERMISSION_REQUEST = 7414
+    private val NOTIFICATION_PERMISSION_REQUEST = 7416
+    private var pendingRecordingAction: String? = null
+
+    private fun ensureRecordingNotificationPermission(action: String): Boolean {
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            pendingRecordingAction = action
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTIFICATION_PERMISSION_REQUEST)
+            return false
+        }
+        return true
+    }
 
     private fun startVideoRecording() {
+        if (!ensureRecordingNotificationPermission("video")) return
         val needed = arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
         val missing = needed.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
         if (missing.isNotEmpty()) {
@@ -279,6 +292,7 @@ class MainActivity : Activity() {
     private val AUDIO_PERMISSION_REQUEST = 7413
 
     private fun startAudioRecording() {
+        if (!ensureRecordingNotificationPermission("audio")) return
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), AUDIO_PERMISSION_REQUEST)
             return
@@ -305,7 +319,18 @@ class MainActivity : Activity() {
     @Deprecated("Permission callback")
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == AUDIO_PERMISSION_REQUEST) {
+        if (requestCode == NOTIFICATION_PERMISSION_REQUEST) {
+            val action = pendingRecordingAction
+            pendingRecordingAction = null
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                when (action) {
+                    "audio" -> startAudioRecording()
+                    "video" -> startVideoRecording()
+                }
+            } else {
+                toast(t("रिकॉर्डिंग notification दिखाने के लिए अनुमति जरूरी है।","Notification permission is required to show the recording notification."))
+            }
+        } else if (requestCode == AUDIO_PERMISSION_REQUEST) {
             if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) startAudioRecording()
             else toast(t("माइक्रोफोन अनुमति के बिना रिकॉर्डिंग नहीं होगी।","Recording requires microphone permission."))
         } else if (requestCode == VIDEO_PERMISSION_REQUEST) {
