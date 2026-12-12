@@ -4,7 +4,8 @@
         android:allowBackup="false"
         android:label="Smart Automation Hub"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
-        android:supportsRtl="true">
+        android:supportsRtl="true"
+        android:resizeableActivity="true">
         <activity
             android:name=".MainActivity"
             android:exported="true">
