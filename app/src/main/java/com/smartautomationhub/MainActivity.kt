@@ -169,11 +169,43 @@ class MainActivity : Activity() {
                 addButton(t("ऑडियो रिकॉर्डिंग शुरू करें","Start audio recording")) { startAudioRecording() }
                 addButton(t("रिकॉर्डिंग बंद करें","Stop recording")) { stopAudioRecording() }
             }
-            "video" -> addText(t("वीडियो रिकॉर्डिंग इंजन अभी तैयार नहीं है। कैमरा अनुमति और foreground camera service जोड़ना बाकी है।","Video recording engine is not ready yet. Camera permission and foreground camera service are still required."),14f)
+            "video" -> {
+                addText(t("रिकॉर्डिंग के दौरान Android कैमरा/माइक्रोफोन संकेत और स्थायी notification दिखेंगे। वीडियो ऐप के निजी Recordings फोल्डर में सेव होगा।","Android camera/microphone indicators and an ongoing notification remain visible while recording. Video is saved in the app private Recordings folder."),14f)
+                addButton(t("वीडियो रिकॉर्डिंग शुरू करें","Start video recording")) { startVideoRecording() }
+                addButton(t("वीडियो रिकॉर्डिंग बंद करें","Stop video recording")) { stopVideoRecording() }
+            }
         }
         addButton(t("वापस","Back")) { showDashboard() }
     }
 
+
+
+    private val VIDEO_PERMISSION_REQUEST = 7414
+
+    private fun startVideoRecording() {
+        val needed = arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
+        val missing = needed.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        if (missing.isNotEmpty()) {
+            requestPermissions(missing.toTypedArray(), VIDEO_PERMISSION_REQUEST)
+            return
+        }
+        try {
+            val intent = Intent(this, VideoRecordingService::class.java).setAction(VideoRecordingService.ACTION_START)
+            startForegroundService(intent)
+            toast(t("वीडियो रिकॉर्डिंग शुरू की जा रही है।","Starting video recording."))
+        } catch (_: Exception) {
+            toast(t("वीडियो शुरू नहीं हुआ। कैमरा/माइक्रोफोन अनुमति जाँचें।","Could not start video. Check camera/microphone permission."))
+        }
+    }
+
+    private fun stopVideoRecording() {
+        try {
+            startService(Intent(this, VideoRecordingService::class.java).setAction(VideoRecordingService.ACTION_STOP))
+            toast(t("वीडियो रिकॉर्डिंग बंद करने का अनुरोध भेजा।","Sent request to stop video recording."))
+        } catch (_: Exception) {
+            toast(t("वीडियो रिकॉर्डिंग बंद नहीं हो सकी।","Could not stop video recording."))
+        }
+    }
 
     private val AUDIO_PERMISSION_REQUEST = 7413
 
@@ -207,6 +239,9 @@ class MainActivity : Activity() {
         if (requestCode == AUDIO_PERMISSION_REQUEST) {
             if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) startAudioRecording()
             else toast(t("माइक्रोफोन अनुमति के बिना रिकॉर्डिंग नहीं होगी।","Recording requires microphone permission."))
+        } else if (requestCode == VIDEO_PERMISSION_REQUEST) {
+            if (grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }) startVideoRecording()
+            else toast(t("कैमरा और माइक्रोफोन अनुमति के बिना वीडियो रिकॉर्डिंग नहीं होगी।","Video recording requires camera and microphone permissions."))
         }
     }
 
