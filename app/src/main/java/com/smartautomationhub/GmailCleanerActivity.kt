@@ -33,14 +33,21 @@ class GmailCleanerActivity : Activity() {
         text("Gmail Smart Cleaner", 23f)
         text("Google अनुमति लेकर Promotions ईमेल दिखाएँ। चुने हुए ईमेल पुष्टि के बाद हमेशा के लिए डिलीट होंगे।")
         button("Google खाते से कनेक्ट करें") { connectGmail() }
-        button("Google Photos बैकअप → Gallery में डाउनलोड") {\n            safeStartPhotosBackup()\n        }\n        button("Promotions ईमेल रीफ्रेश करें") {
+        button("Google Photos बैकअप → Gallery में डाउनलोड") {
+            safeStartPhotosBackup()
+        }\n        button("Promotions ईमेल रीफ्रेश करें") {
             val token = accessToken
             if (token == null) toast("पहले Google खाते से कनेक्ट करें।") else loadPromotions(token)
         }
         button("वापस") { finish() }
     }
 
-    private fun safeStartPhotosBackup() {\n        try { startActivity(Intent(this, PhotosBackupActivity::class.java)) }\n        catch (e: Exception) { toast("Google Photos Backup नहीं खुला: ${e.message}") }\n    }\n\n    private fun screen() {
+    private fun safeStartPhotosBackup() {
+        try { startActivity(Intent(this, PhotosBackupActivity::class.java)) }
+        catch (e: Exception) { toast("Google Photos Backup नहीं खुला: ${e.message}") }
+    }
+
+    private fun screen() {
         val scroll = ScrollView(this)
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
