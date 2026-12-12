@@ -208,13 +208,30 @@ class GmailCleanerActivity : Activity() {
         worker.execute {
             var moved = 0
             var failed = 0
+            var firstError = ""
             ids.forEach { id ->
                 try {
                     requestJson("https://gmail.googleapis.com/gmail/v1/users/me/messages/$id", token, "DELETE")
                     moved++
-                } catch (_: Exception) { failed++ }
+                } catch (e: Exception) {
+                    failed++
+                    if (firstError.isBlank()) {
+                        firstError = e.message?.take(700) ?: e.javaClass.simpleName
+                    }
+                }
             }
-            runOnUiThread { toast("$moved ईमेल हमेशा के लिए डिलीट हुए। असफल: $failed") }
+            runOnUiThread {
+                val summary = "$moved ईमेल हमेशा के लिए डिलीट हुए। असफल: $failed"
+                if (failed > 0) {
+                    AlertDialog.Builder(this)
+                        .setTitle("Gmail डिलीट में समस्या")
+                        .setMessage("$summary\\n\\nपहली त्रुटि:\\n$firstError")
+                        .setPositiveButton("ठीक है", null)
+                        .show()
+                } else {
+                    toast(summary)
+                }
+            }
         }
     }
 
