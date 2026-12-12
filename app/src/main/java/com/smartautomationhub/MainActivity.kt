@@ -166,9 +166,10 @@ class MainActivity : Activity() {
             }
             "multi" -> addButton(t("Recent Apps खोलें","Open Recent Apps")) { toast(t("नीचे से ऊपर स्वाइप करके रुकें, फिर ऐप आइकन से Split screen चुनें।","Swipe up and hold, then choose Split screen from an app icon.")) }
             "gmail" -> {
-                addText(t("Promotions ईमेल की समीक्षा के लिए Gmail का Promotions टैब खोलें। ईमेल अपने-आप move/delete नहीं होंगे; कार्रवाई आपकी पुष्टि से ही होगी।","Open Gmail Promotions to review promotional mail. Messages are not moved or deleted automatically; you stay in control."),14f)
-                addButton(t("Gmail Promotions खोलें","Open Gmail Promotions")) { safeStart(Intent(Intent.ACTION_VIEW, Uri.parse("https://mail.google.com/mail/u/0/#category/promotions"))) }
-                addButton(t("Gmail ऐप खोलें","Open Gmail app")) { openPackageOrMarket("com.google.android.gm") }
+                addText(t("Google से Gmail अनुमति लेकर Promotions ईमेल दिखाएँ। चुने हुए संदेश पहले Trash में जाएँगे; स्थायी रूप से हटाने का नियंत्रण Gmail में रहेगा।","Authorize Gmail access to review Promotions. Selected messages are moved to Trash first; permanent deletion remains under Gmail."),14f)
+                addButton(t("Gmail से कनेक्ट करें / ईमेल देखें","Connect Gmail / Review emails")) {
+                    safeStart(Intent(this, GmailCleanerActivity::class.java))
+                }
             }
             "download" -> showDownloadForm()
             "duplicate" -> chooseFilesForDuplicateScan()
