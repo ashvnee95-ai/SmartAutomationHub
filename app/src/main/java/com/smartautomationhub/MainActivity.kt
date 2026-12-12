@@ -79,7 +79,7 @@ class MainActivity : Activity() {
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(24, 28, 24, 28)
+            setPadding(16, 16, 16, 16)
             setBackgroundColor(0xFFF5F6FA.toInt())
         }
         scroll.addView(root)
@@ -133,28 +133,24 @@ class MainActivity : Activity() {
     }
     private data class Feature(val id:String,val hi:String,val en:String,val detailHi:String,val detailEn:String)
     private val features = listOf(
-        Feature("ads","Ad Blocker","Ad Blocker","अनुमति लेकर DNS VPN से चुने हुए विज्ञापन और tracker domains ब्लॉक करें।","With your consent, use DNS VPN filtering to block selected ad and tracker domains."),
-        Feature("multi","Multi-Window Manager","Multi-Window Manager","Recent Apps में ऐप आइकन पर टैप करके Split screen चुनें (फोन/ऐप समर्थन पर निर्भर)।","Use the app menu in Recent Apps and choose Split screen (device/app support required)."),
-        Feature("gmail","Gmail Smart Cleaner","Gmail Smart Cleaner","Gmail Promotions ईमेल की समीक्षा करें। API आधारित bulk कार्य के लिए Google OAuth setup जरूरी है।","Review Gmail Promotions. Google OAuth setup is required for API-based bulk actions."),
-        Feature("download","Movie Download Manager + Download Protection","Movie Download Manager + Download Protection","सीधे media/movie URL डाउनलोड करें। सुरक्षित URL जाँच, खतरनाक executable फाइलों पर रोक और डाउनलोड से पहले पुष्टि मिलेगी।","Download direct media/movie URLs with URL validation, executable-file blocking and confirmation before download."),
-        Feature("duplicate","Duplicate File Cleaner","Duplicate File Cleaner","कई फाइलें चुनें। SHA-256 से समान फाइलें खोजें; हटाने से पहले पुष्टि होगी।","Select multiple files. SHA-256 finds identical files; deletion requires confirmation."),
-        Feature("theft","Anti-Theft Protection","Anti-Theft Protection","Google Find Hub खोलें। फोन खोजने के लिए आपके Google खाते और पहले से चालू सेटिंग्स की जरूरत होगी।","Open Google Find Hub. Finding a device requires your Google account and previously enabled settings."),
-        Feature("audio","Background Audio Recording","Background Audio Recording","माइक्रोफोन अनुमति के बाद स्पष्ट Start/Stop और स्थायी notification के साथ रिकॉर्ड करें।","Record with explicit Start/Stop, microphone permission and an ongoing notification."),
-        Feature("video","Background Video Recording","Background Video Recording","कैमरा/माइक्रोफोन अनुमति के बाद स्पष्ट Start/Stop और स्थायी notification के साथ रिकॉर्ड करें।","Record with explicit Start/Stop, camera/microphone permissions and an ongoing notification.")
+        Feature("gmail","Gmail Cleaner","Gmail Cleaner","Promotions ईमेल चुनें, सभी चुनें और पुष्टि के बाद हमेशा के लिए डिलीट करें।","Select Promotions emails, select all, and permanently delete after confirmation."),
+        Feature("multi","Multi-Window","Multi-Window","OPPO/ColorOS में Split Screen चलाने के आसान निर्देश।","Simple instructions for using Split Screen on OPPO/ColorOS."),
+        Feature("ads","Ad Blocker","Ad Blocker","अनुमति लेकर DNS VPN से चुने हुए विज्ञापन और tracker domains ब्लॉक करें।","With your consent, use DNS VPN filtering to block selected ad and tracker domains.")
     )
+
     private fun showDashboard() {
         if(sessionToken==null){showLogin();return}
-        baseScreen("Smart Automation Hub")
-        addText(t("आपके फोन के स्मार्ट टूल्स","Smart tools for your phone"),16f,true)
+        baseScreen("Smart Hub")
+        addText(t("आपके 3 जरूरी टूल","Your 3 essential tools"),14f,true)
         addButton(t("भाषा बदलें / Settings","Change language / Settings")) { showLanguagePicker() }
         features.forEach { f ->
             val card=LinearLayout(this).apply {
                 orientation=LinearLayout.VERTICAL; setPadding(16,12,16,12); setBackgroundColor(0xFFFFFFFF.toInt()); elevation=2f
                 isClickable=true; isFocusable=true; setOnClickListener { openFeature(f) }
             }
-            card.addView(TextView(this).apply { text=if(language=="hi") f.hi else f.en; textSize=18f; setTextColor(0xFF111827.toInt()) })
-            card.addView(TextView(this).apply { text=t("खोलने के लिए टैप करें","Tap to open"); textSize=13f; setTextColor(0xFF526174.toInt()) })
-            root.addView(card,LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT).apply{bottomMargin=12})
+            card.addView(TextView(this).apply { text=if(language=="hi") f.hi else f.en; textSize=16f; setTextColor(0xFF111827.toInt()) })
+            card.addView(TextView(this).apply { text=t("खोलने के लिए टैप करें","Tap to open"); textSize=12f; setTextColor(0xFF526174.toInt()) })
+            root.addView(card,LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT).apply{bottomMargin=8})
         }
         addButton(t("लॉगआउट","Sign out")) { sessionToken=null; prefs.edit().remove("logged_in").apply(); showLogin() }
         addText(t("यह स्थानीय लॉगिन है; ऑनलाइन/क्लाउड अकाउंट नहीं। जिन फीचर्स के आगे सेटअप बाकी है, उन्हें अभी पूर्ण सुविधा न समझें।","This is local authentication, not a cloud account. Features marked as not ready are not yet fully implemented."),12f)
@@ -183,7 +179,7 @@ class MainActivity : Activity() {
                 }
             }
             "gmail" -> {
-                addText(t("Google से Gmail अनुमति लेकर Promotions ईमेल दिखाएँ। चुने हुए संदेश पहले Trash में जाएँगे; स्थायी रूप से हटाने का नियंत्रण Gmail में रहेगा।","Authorize Gmail access to review Promotions. Selected messages are moved to Trash first; permanent deletion remains under Gmail."),14f)
+                addText(t("Google से Gmail अनुमति लेकर Promotions ईमेल दिखाएँ। चुने हुए संदेश पुष्टि के बाद हमेशा के लिए डिलीट होंगे।","Authorize Gmail access to review Promotions. Selected messages are permanently deleted after confirmation."),14f)
                 addButton(t("Gmail से कनेक्ट करें / ईमेल देखें","Connect Gmail / Review emails")) {
                     safeStart(Intent(this, GmailCleanerActivity::class.java))
                 }
