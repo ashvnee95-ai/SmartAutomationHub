@@ -16,6 +16,7 @@ import java.net.InetAddress
 import java.net.SocketTimeoutException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.atomic.AtomicInteger
 
 class AdBlockVpnService : VpnService() {
     @Volatile private var running = false
@@ -24,13 +25,23 @@ class AdBlockVpnService : VpnService() {
     private val channel = "hub_adblock_vpn"
     private val blocked = setOf(
         "doubleclick.net", "googlesyndication.com", "googleadservices.com", "adsafeprotected.com", "amazon-adsystem.com",
-        "adservice.google.com", "adnxs.com",
-        "adsystem.com", "adform.net", "adroll.com", "taboola.com",
-        "outbrain.com", "scorecardresearch.com", "app-measurement.com",
-        "analytics.google.com", "pixel.facebook.com", "connect.facebook.net",
-        "branch.io", "adjust.com", "appsflyer.com", "unityads.unity3d.com",
-        "vungle.com", "applovin.com", "ironsrc.com", "inmobi.com"
+        "adservice.google.com", "adnxs.com", "adsystem.com", "adform.net", "adroll.com",
+        "taboola.com", "outbrain.com", "scorecardresearch.com", "app-measurement.com",
+        "analytics.google.com", "google-analytics.com", "pixel.facebook.com", "connect.facebook.net",
+        "branch.io", "adjust.com", "appsflyer.com", "kochava.com", "singular.net",
+        "unityads.unity3d.com", "vungle.com", "applovin.com", "ironsrc.com", "inmobi.com",
+        "chartboost.com", "mintegral.com", "tapjoy.com", "startappservice.com", "fyber.com",
+        "criteo.com", "criteo.net", "adsrvr.org", "revcontent.com", "mgid.com", "zemanta.com",
+        "smartadserver.com", "rubiconproject.com", "openx.net", "pubmatic.com", "sharethrough.com",
+        "triplelift.com", "indexexchange.com", "casalemedia.com", "33across.com", "sovrn.com",
+        "lijit.com", "advertising.com", "quantserve.com", "hotjar.com", "mouseflow.com",
+        "fullstory.com", "analytics.tiktok.com", "ads.tiktok.com", "ads-twitter.com",
+        "ads.linkedin.com", "ads.snapchat.com", "snapads.com", "stats.g.doubleclick.net",
+        "pagead2.googlesyndication.com", "tpc.googlesyndication.com", "googleads.g.doubleclick.net",
+        "securepubads.g.doubleclick.net", "ad.doubleclick.net", "adclick.g.doubleclick.net"
     )
+    @Volatile private var allowlist: Set<String> = emptySet()
+    private val blockedCounter = AtomicInteger(0)
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) { stopVpn(); return START_NOT_STICKY }
@@ -39,6 +50,9 @@ class AdBlockVpnService : VpnService() {
     }
 
     private fun startVpn() {
+        allowlist = getSharedPreferences("hub_adblock", MODE_PRIVATE)
+            .getStringSet("allowlist", emptySet())?.map { it.lowercase().trim().removePrefix("*.") }?.toSet() ?: emptySet()
+        blockedCounter.set(getSharedPreferences("hub_adblock_stats", MODE_PRIVATE).getInt("blocked_count", 0))
         createChannel()
         val stop = PendingIntent.getService(this, 91, Intent(this, AdBlockVpnService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -96,7 +110,12 @@ class AdBlockVpnService : VpnService() {
         if (destPort != 53 || udpLength < 20 || length < ihl + udpLength) return null
         val dns = data.copyOfRange(ihl + 8, ihl + udpLength)
         val domain = readQuestionName(dns) ?: return null
-        val isBlocked = blocked.any { domain == it || domain.endsWith(".$it") }
+        val isAllowed = allowlist.any { domain == it || domain.endsWith(".$it") }
+        val isBlocked = !isAllowed && blocked.any { domain == it || domain.endsWith(".$it") }
+        if (isBlocked) {
+            val count = blockedCounter.incrementAndGet()
+            if (count % 5 == 0) getSharedPreferences("hub_adblock_stats", MODE_PRIVATE).edit().putInt("blocked_count", count).apply()
+        }
         val dnsResponse = if (isBlocked) makeBlockedResponse(dns) else queryUpstream(dns) ?: return null
         val sourceIp = data.copyOfRange(12, 16)
         val destIp = data.copyOfRange(16, 20)
@@ -177,6 +196,7 @@ class AdBlockVpnService : VpnService() {
 
     private fun stopVpn() {
         running = false
+        getSharedPreferences("hub_adblock_stats", MODE_PRIVATE).edit().putInt("blocked_count", blockedCounter.get()).apply()
         try { tunnel?.close() } catch (_: Exception) { }
         tunnel = null
         worker = null
