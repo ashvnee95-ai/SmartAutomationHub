@@ -160,7 +160,21 @@ class MainActivity : Activity() {
         addText(if(language=="hi") f.detailHi else f.detailEn)
         when(f.id) {
             "ads" -> {
-                addText(t("यह आपकी अनुमति से स्थानीय DNS VPN चालू करता है। कुछ विज्ञापन और tracker domains ब्लॉक होंगे। VPN notification हमेशा दिखेगा। YouTube/Instagram के सभी विज्ञापन ब्लॉक नहीं होंगे।","With your approval, this starts a local DNS VPN. Some ad and tracker domains will be blocked. The VPN notification stays visible. It cannot block every YouTube/Instagram ad."),14f)
+                addText(t("मजबूत DNS सूची से विज्ञापन और tracker domains ब्लॉक होंगे। VPN notification हमेशा दिखेगा। YouTube/Instagram के सभी विज्ञापन या VPN/DNS bypass करने वाले विज्ञापन पूरी तरह नहीं रुक सकते।","A broader DNS list blocks ad and tracker domains. The VPN notification remains visible. Not all YouTube/Instagram ads or ads using VPN/DNS bypass can be blocked."),14f)
+                val allowInput = field(t("Allowlist: जिन domains को चलने देना है","Allowlist: domains you want to allow"))
+                val savedAllow = getSharedPreferences("hub_adblock", MODE_PRIVATE).getStringSet("allowlist", emptySet()) ?: emptySet()
+                allowInput.setText(savedAllow.joinToString(", "))
+                root.addView(allowInput, matchWrap())
+                addButton(t("Allowlist सेव करें","Save allowlist")) {
+                    val domains = allowInput.text.toString().split(',', '\n', ' ', '\t')
+                        .map { it.trim().lowercase().removePrefix("*.").trim('.') }
+                        .filter { it.length <= 253 && it.contains(".") && it.all { ch -> ch.isLetterOrDigit() || ch == '.' || ch == '-' } }
+                        .toSet()
+                    getSharedPreferences("hub_adblock", MODE_PRIVATE).edit().putStringSet("allowlist", domains).apply()
+                    toast(t("Allowlist सेव हो गई।","Allowlist saved."))
+                }
+                val blockedCount = getSharedPreferences("hub_adblock_stats", MODE_PRIVATE).getInt("blocked_count", 0)
+                addText(t("अब तक ब्लॉक हुए DNS अनुरोध: $blockedCount","DNS requests blocked so far: $blockedCount"),13f)
                 addButton(t("DNS Ad Blocker चालू करें","Start DNS Ad Blocker")) { requestAdBlockVpn() }
                 addButton(t("Ad Blocker बंद करें","Stop Ad Blocker")) { stopAdBlockVpn() }
                 addButton(t("Private DNS सेटिंग खोलें","Open Private DNS settings")) { safeStart(Intent(Settings.ACTION_WIRELESS_SETTINGS)) }
