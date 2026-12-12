@@ -15,6 +15,7 @@ import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.Scope
 import org.json.JSONObject
+import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -206,46 +207,47 @@ class GmailCleanerActivity : Activity() {
 
     private fun permanentlyDeleteSelected(ids: List<String>, token: String) {
         worker.execute {
-            var moved = 0
-            var failed = 0
-            var firstError = ""
-            ids.forEach { id ->
-                try {
-                    requestJson("https://gmail.googleapis.com/gmail/v1/users/me/messages/$id", token, "DELETE")
-                    moved++
-                } catch (e: Exception) {
-                    failed++
-                    if (firstError.isBlank()) {
-                        firstError = e.message?.take(700) ?: e.javaClass.simpleName
-                    }
-                }
-            }
-            runOnUiThread {
-                val summary = "$moved ईमेल हमेशा के लिए डिलीट हुए। असफल: $failed"
-                if (failed > 0) {
+            try {
+                // Gmail's batchDelete endpoint accepts the exact immutable message IDs
+                // returned by messages.list and permanently deletes them in one request.
+                val body = JSONObject().put("ids", JSONArray(ids))
+                requestJson(
+                    "https://gmail.googleapis.com/gmail/v1/users/me/messages/batchDelete",
+                    token,
+                    "POST",
+                    body
+                )
+                runOnUiThread {
                     AlertDialog.Builder(this)
-                        .setTitle("Gmail डिलीट में समस्या")
-                        .setMessage("$summary\n\nपहली त्रुटि:\n$firstError")
+                        .setTitle("Gmail डिलीट पूरा हुआ")
+                        .setMessage("${ids.size} चुने हुए ईमेल स्थायी रूप से डिलीट करने का अनुरोध सफल रहा।")
                         .setPositiveButton("ठीक है", null)
                         .show()
-                } else {
-                    toast(summary)
+                }
+            } catch (e: Exception) {
+                val detail = e.message?.take(900) ?: e.javaClass.simpleName
+                runOnUiThread {
+                    AlertDialog.Builder(this)
+                        .setTitle("Gmail डिलीट में समस्या")
+                        .setMessage("डिलीट अनुरोध सफल नहीं हुआ। कोई सफलता मानकर नहीं चल रहे हैं।\\n\\nत्रुटि:\\n$detail")
+                        .setPositiveButton("ठीक है", null)
+                        .show()
                 }
             }
         }
     }
 
-    private fun requestJson(url: String, token: String, method: String = "GET"): JSONObject {
+    private fun requestJson(url: String, token: String, method: String = "GET", body: JSONObject? = null): JSONObject {
         val connection = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = method
             connectTimeout = 20000
             readTimeout = 20000
             setRequestProperty("Authorization", "Bearer $token")
             setRequestProperty("Accept", "application/json")
-            if (method == "POST") doOutput = true
+            if (method == "POST") {\n                doOutput = true\n                setRequestProperty("Content-Type", "application/json; charset=UTF-8")\n            }
         }
         try {
-            val code = connection.responseCode
+            if (method == "POST" && body != null) {\n                connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }\n            }\n            val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
             val body = stream?.bufferedReader()?.use { it.readText() } ?: ""
             if (code !in 200..299) throw IllegalStateException("Gmail API HTTP $code: $body")
