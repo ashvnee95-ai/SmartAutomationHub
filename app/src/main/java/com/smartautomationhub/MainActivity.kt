@@ -171,7 +171,7 @@ class MainActivity : Activity() {
                         .filter { it.length <= 253 && it.contains(".") && it.all { ch -> ch.isLetterOrDigit() || ch == '.' || ch == '-' } }
                         .toSet()
                     getSharedPreferences("hub_adblock", MODE_PRIVATE).edit().putStringSet("allowlist", domains).apply()
-                    toast(t("Allowlist सेव हो गई।","Allowlist saved."))
+                    toast(t("Allowlist सेव हो गई। लागू करने के लिए Ad Blocker बंद करके दोबारा चालू करें।","Allowlist saved. Turn Ad Blocker off and on to apply it."))
                 }
                 val blockedCount = getSharedPreferences("hub_adblock_stats", MODE_PRIVATE).getInt("blocked_count", 0)
                 addText(t("अब तक ब्लॉक हुए DNS अनुरोध: $blockedCount","DNS requests blocked so far: $blockedCount"),13f)
