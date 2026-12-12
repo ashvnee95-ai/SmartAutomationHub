@@ -43,7 +43,7 @@ class VideoRecordingService : Service() {
         createChannel()
         val stop = Intent(this, VideoRecordingService::class.java).setAction(ACTION_STOP)
         val pending = PendingIntent.getService(this, 43, stop, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val notification = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, channelId) else @Suppress("DEPRECATION") Notification.Builder(this)
+        val notification = newNotificationBuilder()
         val built = notification.setSmallIcon(android.R.drawable.presence_video_online)
             .setContentTitle("Smart Hub video recording")
             .setContentText("Camera recording is active. Tap Stop to finish.")
@@ -109,6 +109,9 @@ class VideoRecordingService : Service() {
             Toast.makeText(this, "Video could not start. Check camera/microphone permission.", Toast.LENGTH_LONG).show()
         }
     }
+
+    @Suppress("DEPRECATION")
+    private fun newNotificationBuilder(): Notification.Builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, channelId) else Notification.Builder(this)
 
     @Suppress("DEPRECATION")
     private fun newRecorder(): MediaRecorder = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(this) else MediaRecorder()
