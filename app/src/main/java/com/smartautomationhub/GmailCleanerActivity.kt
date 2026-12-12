@@ -35,7 +35,8 @@ class GmailCleanerActivity : Activity() {
         button("Google खाते से कनेक्ट करें") { connectGmail() }
         button("Google Photos बैकअप → Gallery में डाउनलोड") {
             safeStartPhotosBackup()
-        }\n        button("Promotions ईमेल रीफ्रेश करें") {
+        }
+        button("Promotions ईमेल रीफ्रेश करें") {
             val token = accessToken
             if (token == null) toast("पहले Google खाते से कनेक्ट करें।") else loadPromotions(token)
         }
