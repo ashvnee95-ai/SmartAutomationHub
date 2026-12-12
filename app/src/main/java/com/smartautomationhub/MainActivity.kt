@@ -156,9 +156,16 @@ class MainActivity : Activity() {
         baseScreen(if(language=="hi") f.hi else f.en)
         addText(if(language=="hi") f.detailHi else f.detailEn)
         when(f.id) {
-            "ads" -> addButton(t("Private DNS सेटिंग खोलें","Open Private DNS settings")) { safeStart(Intent(Settings.ACTION_WIRELESS_SETTINGS)) }
+            "ads" -> {
+                addText(t("Private DNS में dns.adguard-dns.com सेट करने से कई वेबसाइट/ऐप विज्ञापन कम हो सकते हैं। यह YouTube/Instagram के हर विज्ञापन को ब्लॉक नहीं कर सकता।","Setting Private DNS to dns.adguard-dns.com may reduce many web/app ads. It cannot block every YouTube/Instagram ad."),14f)
+                addButton(t("Private DNS सेटिंग खोलें","Open Private DNS settings")) { safeStart(Intent(Settings.ACTION_WIRELESS_SETTINGS)) }
+            }
             "multi" -> addButton(t("Recent Apps खोलें","Open Recent Apps")) { toast(t("नीचे से ऊपर स्वाइप करके रुकें, फिर ऐप आइकन से Split screen चुनें।","Swipe up and hold, then choose Split screen from an app icon.")) }
-            "gmail" -> addButton(t("Gmail खोलें","Open Gmail")) { openPackageOrMarket("com.google.android.gm") }
+            "gmail" -> {
+                addText(t("Promotions ईमेल की समीक्षा के लिए Gmail का Promotions टैब खोलें। ईमेल अपने-आप move/delete नहीं होंगे; कार्रवाई आपकी पुष्टि से ही होगी।","Open Gmail Promotions to review promotional mail. Messages are not moved or deleted automatically; you stay in control."),14f)
+                addButton(t("Gmail Promotions खोलें","Open Gmail Promotions")) { safeStart(Intent(Intent.ACTION_VIEW, Uri.parse("https://mail.google.com/mail/u/0/#category/promotions"))) }
+                addButton(t("Gmail ऐप खोलें","Open Gmail app")) { openPackageOrMarket("com.google.android.gm") }
+            }
             "download" -> showDownloadForm()
             "duplicate" -> chooseFilesForDuplicateScan()
             "theft" -> addButton(t("Google Find Hub खोलें","Open Google Find Hub")) {
