@@ -35,167 +35,142 @@ import javax.crypto.spec.PBEKeySpec
 /** Local-only app authentication. No password or token is sent over the network. */
 class MainActivity : Activity() {
     private lateinit var root: LinearLayout
-    private var sessionToken: String? = null // in-memory session marker; never persisted
+    private var sessionToken: String? = null
+    private var language = "hi"
+    private val prefs by lazy { getSharedPreferences("hub_settings", MODE_PRIVATE) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (SecureCredentialStore.hasAccount(this)) showLogin() else showRegister()
+        language = prefs.getString("language", "hi") ?: "hi"
+        if (prefs.getBoolean("language_chosen", false)) routeToAuth() else showLanguagePicker()
     }
 
+    private fun t(hi: String, en: String): String = if (language == "hi") hi else en
+    private fun routeToAuth() {
+        if (SecureCredentialStore.hasAccount(this)) showLogin() else showRegister()
+    }
+    private fun showLanguagePicker() {
+        baseScreen("Smart Automation Hub")
+        addText(t("अपनी भाषा चुनें","Choose your language"), 20f)
+        addButton("हिंदी") { saveLanguage("hi"); routeToAuth() }
+        addButton("English") { saveLanguage("en"); routeToAuth() }
+    }
+    private fun saveLanguage(value: String) {
+        language = value
+        prefs.edit().putString("language", value).putBoolean("language_chosen", true).apply()
+    }
     private fun baseScreen(titleText: String): LinearLayout {
         val scroll = ScrollView(this)
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(28, 36, 28, 36)
+            setPadding(24, 28, 24, 28)
             setBackgroundColor(0xFFF5F6FA.toInt())
         }
         scroll.addView(root)
         setContentView(scroll)
-        root.addView(TextView(this).apply {
-            text = titleText
-            textSize = 25f
-            gravity = Gravity.CENTER
-            setTextColor(0xFF172554.toInt())
-            setPadding(0, 0, 0, 22)
-        }, matchWrap())
+        addText(titleText, 25f, true)
         return root
     }
-
-    private fun field(hintText: String, password: Boolean = false): EditText = EditText(this).apply {
-        hint = hintText
-        textSize = 16f
-        setSingleLine(true)
-        if (password) inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
-        else inputType = android.text.InputType.TYPE_CLASS_TEXT
-        setPadding(14, 8, 14, 8)
-        background = getDrawable(android.R.drawable.edit_text)
+    private fun addText(value: String, size: Float = 16f, centered: Boolean = false) {
+        root.addView(TextView(this).apply {
+            text = value; textSize = size; setTextColor(0xFF263247.toInt())
+            if (centered) gravity = Gravity.CENTER
+            setPadding(0, 8, 0, 12)
+        }, matchWrap())
     }
-
+    private fun addButton(value: String, action: () -> Unit) {
+        root.addView(Button(this).apply { text = value; setOnClickListener { action() } }, matchWrap())
+    }
+    private fun field(hintText: String, password: Boolean = false): EditText = EditText(this).apply {
+        hint = hintText; textSize = 16f; setSingleLine(true)
+        inputType = if (password) android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD else android.text.InputType.TYPE_CLASS_TEXT
+        setPadding(14, 8, 14, 8); background = getDrawable(android.R.drawable.edit_text)
+    }
     private fun showRegister() {
         baseScreen("Smart Automation Hub")
-        root.addView(TextView(this).apply {
-            text = "पहली बार उपयोग: अपना स्थानीय अकाउंट बनाएँ। यह पासवर्ड इसी फोन पर सुरक्षित रहेगा।"
-            textSize = 15f
-            setTextColor(0xFF374151.toInt())
-            setPadding(0, 0, 0, 16)
-        }, matchWrap())
-        val user = field("यूज़रनेम")
-        val pass = field("पासवर्ड (कम से कम 8 अक्षर)", true)
-        val confirm = field("पासवर्ड दोबारा लिखें", true)
+        addText(t("पहली बार उपयोग: अपना स्थानीय अकाउंट बनाएँ। पासवर्ड इसी फोन पर सुरक्षित रहेगा।","First use: create a local account. Your password stays securely on this phone."))
+        val user = field(t("यूज़रनेम","Username")); val pass = field(t("पासवर्ड (कम से कम 8 अक्षर)","Password (at least 8 characters)"), true)
+        val confirm = field(t("पासवर्ड दोबारा लिखें","Confirm password"), true)
         root.addView(user, matchWrap()); root.addView(pass, matchWrap()); root.addView(confirm, matchWrap())
-        root.addView(Button(this).apply {
-            text = "अकाउंट बनाएँ"
-            setOnClickListener {
-                val u = user.text.toString().trim()
-                val p = pass.text.toString()
-                if (u.length < 3) { toast("यूज़रनेम कम से कम 3 अक्षर का रखें"); return@setOnClickListener }
-                if (p.length < 8) { toast("पासवर्ड कम से कम 8 अक्षर का रखें"); return@setOnClickListener }
-                if (p != confirm.text.toString()) { toast("दोनों पासवर्ड एक जैसे नहीं हैं"); return@setOnClickListener }
-                try {
-                    SecureCredentialStore.create(this@MainActivity, u, p)
-                    sessionToken = UUID.randomUUID().toString()
-                    showDashboard()
-                } catch (e: Exception) { toast("अकाउंट नहीं बन पाया। दोबारा कोशिश करें।") }
-            }
-        }, matchWrap())
-    }
-
-    private fun showLogin() {
-        baseScreen("Smart Automation Hub")
-        root.addView(TextView(this).apply {
-            text = "लॉगिन करें"
-            textSize = 18f
-            setTextColor(0xFF374151.toInt())
-        }, matchWrap())
-        val user = field("यूज़रनेम")
-        val pass = field("पासवर्ड", true)
-        root.addView(user, matchWrap()); root.addView(pass, matchWrap())
-        root.addView(Button(this).apply {
-            text = "लॉगिन"
-            setOnClickListener {
-                try {
-                    if (SecureCredentialStore.verify(this@MainActivity, user.text.toString().trim(), pass.text.toString())) {
-                        sessionToken = UUID.randomUUID().toString()
-                        showDashboard()
-                    } else toast("यूज़रनेम या पासवर्ड गलत है")
-                } catch (e: Exception) { toast("सुरक्षित लॉगिन में समस्या आई।") }
-            }
-        }, matchWrap())
-        root.addView(TextView(this).apply {
-            text = "पासवर्ड भूल गए? सुरक्षा के कारण ऐप में पासवर्ड रिकवरी अभी उपलब्ध नहीं है। ऐप डेटा हटाने पर स्थानीय अकाउंट रीसेट होगा।"
-            textSize = 12f
-            setTextColor(0xFF92400E.toInt())
-            setPadding(0, 18, 0, 0)
-        }, matchWrap())
-    }
-
-    private fun showDashboard() {
-        if (sessionToken == null) { showLogin(); return }
-        baseScreen("Smart Automation Hub")
-        root.addView(TextView(this).apply {
-            text = "आपके फोन के स्मार्ट टूल्स"
-            textSize = 16f
-            setTextColor(0xFF374151.toInt())
-            gravity = Gravity.CENTER
-            setPadding(0, 0, 0, 16)
-        }, matchWrap())
-        val features = listOf(
-            "Ad Blocker" to "विज्ञापन कम करने में मदद",
-            "Multi-Window Manager" to "एक साथ कई ऐप चलाने में मदद",
-            "Gmail Smart Cleaner" to "प्रमोशनल ईमेल अलग करके समीक्षा",
-            "Download Manager" to "डाउनलोड कतार, रोकें और फिर शुरू करें",
-            "Duplicate File Cleaner" to "डुप्लीकेट फाइल पहचानें; हटाने से पहले पुष्टि",
-            "Anti-Theft Protection" to "फोन खोजने और सुरक्षा सेटिंग्स में मदद",
-            "Background Audio Recording" to "Android अनुमति और नोटिफिकेशन के साथ ऑडियो रिकॉर्डिंग",
-            "Background Video Recording" to "Android अनुमति और नोटिफिकेशन के साथ वीडियो रिकॉर्डिंग"
-        )
-        features.forEach { item ->
-            val card = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(18, 14, 18, 14)
-                setBackgroundColor(0xFFFFFFFF.toInt())
-                elevation = 3f
-                setOnClickListener { openFeature(item.first) }
-            }
-            card.addView(TextView(this).apply { text = item.first; textSize = 18f; setTextColor(0xFF111827.toInt()) })
-            card.isClickable = true
-card.isFocusable = true
-            card.addView(TextView(this).apply { text = item.second; textSize = 14f; setTextColor(0xFF4B5563.toInt()); setPadding(0, 6, 0, 0) })
-            card.addView(TextView(this).apply { text = "अभी सेटअप बाकी है"; textSize = 12f; setTextColor(0xFF64748B.toInt()); setPadding(0, 8, 0, 0) })
-            root.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = 14 })
+        addButton(t("अकाउंट बनाएँ","Create account")) {
+            val u=user.text.toString().trim(); val p=pass.text.toString()
+            if(u.length<3){toast(t("यूज़रनेम कम से कम 3 अक्षर का रखें","Username must be at least 3 characters"));return@addButton}
+            if(p.length<8){toast(t("पासवर्ड कम से कम 8 अक्षर का रखें","Password must be at least 8 characters"));return@addButton}
+            if(p!=confirm.text.toString()){toast(t("दोनों पासवर्ड एक जैसे नहीं हैं","Passwords do not match"));return@addButton}
+            try { SecureCredentialStore.create(this,u,p); sessionToken=UUID.randomUUID().toString(); showDashboard() }
+            catch(e:Exception){toast(t("अकाउंट नहीं बन पाया। दोबारा कोशिश करें।","Could not create account. Please try again."))}
         }
-        root.addView(Button(this).apply {
-            text = "लॉगआउट"
-            setOnClickListener { sessionToken = null; showLogin() }
-        }, matchWrap())
-        root.addView(TextView(this).apply {
-            text = "सुरक्षा: पासवर्ड का salted hash Android Keystore से encrypt करके रखा जाता है। यह अभी फोन के अंदर का स्थानीय लॉगिन है; ऑनलाइन अकाउंट/क्लाउड लॉगिन नहीं।"
-            textSize = 12f
-            setTextColor(0xFF92400E.toInt())
-            setPadding(4, 12, 4, 12)
-    }, matchWrap())
+        addButton(t("भाषा बदलें","Change language")) { showLanguagePicker() }
     }
-private fun openFeature(feature: String) {
-    val message = when (feature) {
-        "Ad Blocker" -> "Private DNS से विज्ञापन कम करने में मदद मिलेगी।"
-        "Multi-Window Manager" -> "Recent Apps में जाकर Split Screen चुनें।"
-        "Gmail Smart Cleaner" -> "Gmail अनुमति मिलने पर प्रमोशनल ईमेल अलग किए जा सकेंगे।"
-        "Download Manager" -> "डाउनलोड मैनेजमेंट का सेटअप आगे जोड़ा जाएगा।"
-        "Duplicate File Cleaner" -> "फाइल जाँचने के बाद ही डिलीट की जाएगी।"
-        "Anti-Theft Protection" -> "फोन खोजने के लिए Google Find Hub खोलें।"
-        "Background Audio Recording" -> "रिकॉर्डिंग के लिए माइक्रोफोन अनुमति और नोटिफिकेशन जरूरी हैं।"
-        else -> "वीडियो रिकॉर्डिंग के लिए कैमरा अनुमति और नोटिफिकेशन जरूरी हैं।"
+    private fun showLogin() {
+        baseScreen("Smart Automation Hub"); addText(t("लॉगिन करें","Sign in"),18f)
+        val user=field(t("यूज़रनेम","Username")); val pass=field(t("पासवर्ड","Password"),true)
+        root.addView(user,matchWrap()); root.addView(pass,matchWrap())
+        addButton(t("लॉगिन","Sign in")) {
+            try { if(SecureCredentialStore.verify(this,user.text.toString().trim(),pass.text.toString())) {
+                sessionToken=UUID.randomUUID().toString(); showDashboard()
+            } else toast(t("यूज़रनेम या पासवर्ड गलत है","Incorrect username or password")) }
+            catch(e:Exception){toast(t("सुरक्षित लॉगिन में समस्या आई।","Secure login error."))}
+        }
+        addText(t("पासवर्ड रिकवरी अभी उपलब्ध नहीं है। ऐप डेटा हटाने पर स्थानीय अकाउंट रीसेट होगा।","Password recovery is not available yet. Clearing app data resets the local account."),12f)
+        addButton(t("भाषा बदलें","Change language")) { showLanguagePicker() }
     }
-
-    android.app.AlertDialog.Builder(this)
-        .setTitle(feature)
-        .setMessage(message)
-        .setPositiveButton("ठीक है", null)
-        .show()
-}
-    private fun matchWrap() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-    private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    private data class Feature(val id:String,val hi:String,val en:String,val detailHi:String,val detailEn:String)
+    private val features = listOf(
+        Feature("ads","Ad Blocker","Ad Blocker","Private DNS सेटिंग खोलें। यह फोन पर विज्ञापन कम करने में मदद कर सकता है; हर ऐप/विज्ञापन ब्लॉक होने की गारंटी नहीं।","Open Private DNS settings. This may reduce ads; it cannot guarantee blocking every ad or app."),
+        Feature("multi","Multi-Window Manager","Multi-Window Manager","Recent Apps में ऐप आइकन पर टैप करके Split screen चुनें (फोन/ऐप समर्थन पर निर्भर)।","Use the app menu in Recent Apps and choose Split screen (device/app support required)."),
+        Feature("gmail","Gmail Smart Cleaner","Gmail Smart Cleaner","Gmail खोलें। ईमेल अलग लेबल में भेजने और हटाने से पहले आपकी समीक्षा की सुविधा आगे जोड़ी जाएगी।","Open Gmail. Review-before-move and bulk review workflows still need implementation."),
+        Feature("download","Download Manager","Download Manager","डाउनलोड चुनने के लिए फाइल पिकर खोलें। यह अभी डाउनलोड कतार/पॉज़-रिज़्यूम सेवा नहीं है।","Choose a file with the picker. This is not yet a download queue or pause/resume service."),
+        Feature("duplicate","Duplicate File Cleaner","Duplicate File Cleaner","फाइल चुनें। अभी केवल चयन उपलब्ध है; डुप्लीकेट स्कैन/डिलीट सुविधा आगे जोड़ी जाएगी।","Select files. Duplicate scanning and deletion are not implemented yet."),
+        Feature("theft","Anti-Theft Protection","Anti-Theft Protection","Google Find Hub खोलें। फोन खोजने के लिए आपके Google खाते और पहले से चालू सेटिंग्स की जरूरत होगी।","Open Google Find Hub. Finding a device requires your Google account and previously enabled settings."),
+        Feature("audio","Background Audio Recording","Background Audio Recording","ऑडियो रिकॉर्डिंग इंजन अभी उपलब्ध नहीं है। इसे माइक्रोफोन अनुमति, स्पष्ट Start/Stop और स्थायी notification के साथ जोड़ा जाएगा।","Recording engine is not ready. It will require microphone permission, clear Start/Stop and an ongoing notification."),
+        Feature("video","Background Video Recording","Background Video Recording","वीडियो रिकॉर्डिंग इंजन अभी उपलब्ध नहीं है। इसे कैमरा/माइक्रोफोन अनुमति, स्पष्ट Start/Stop और स्थायी notification के साथ जोड़ा जाएगा।","Recording engine is not ready. It will require camera/microphone permission, clear Start/Stop and an ongoing notification.")
+    )
+    private fun showDashboard() {
+        if(sessionToken==null){showLogin();return}
+        baseScreen("Smart Automation Hub")
+        addText(t("आपके फोन के स्मार्ट टूल्स","Smart tools for your phone"),16f,true)
+        addButton(t("भाषा बदलें / Settings","Change language / Settings")) { showLanguagePicker() }
+        features.forEach { f ->
+            val card=LinearLayout(this).apply {
+                orientation=LinearLayout.VERTICAL; setPadding(16,12,16,12); setBackgroundColor(0xFFFFFFFF.toInt()); elevation=2f
+                isClickable=true; isFocusable=true; setOnClickListener { openFeature(f) }
+            }
+            card.addView(TextView(this).apply { text=if(language=="hi") f.hi else f.en; textSize=18f; setTextColor(0xFF111827.toInt()) })
+            card.addView(TextView(this).apply { text=t("खोलने के लिए टैप करें","Tap to open"); textSize=13f; setTextColor(0xFF526174.toInt()) })
+            root.addView(card,LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT).apply{bottomMargin=12})
+        }
+        addButton(t("लॉगआउट","Sign out")) { sessionToken=null; showLogin() }
+        addText(t("यह स्थानीय लॉगिन है; ऑनलाइन/क्लाउड अकाउंट नहीं। जिन फीचर्स के आगे सेटअप बाकी है, उन्हें अभी पूर्ण सुविधा न समझें।","This is local authentication, not a cloud account. Features marked as not ready are not yet fully implemented."),12f)
+    }
+    private fun openFeature(f: Feature) {
+        baseScreen(if(language=="hi") f.hi else f.en)
+        addText(if(language=="hi") f.detailHi else f.detailEn)
+        when(f.id) {
+            "ads" -> addButton(t("Private DNS सेटिंग खोलें","Open Private DNS settings")) { safeStart(Intent(Settings.ACTION_WIRELESS_SETTINGS)) }
+            "multi" -> addButton(t("Recent Apps खोलें","Open Recent Apps")) { toast(t("नीचे से ऊपर स्वाइप करके रुकें, फिर ऐप आइकन से Split screen चुनें।","Swipe up and hold, then choose Split screen from an app icon.")) }
+            "gmail" -> addButton(t("Gmail खोलें","Open Gmail")) { openPackageOrMarket("com.google.android.gm") }
+            "download","duplicate" -> addButton(t("फाइल चुनें","Choose file")) {
+                val i=Intent(Intent.ACTION_OPEN_DOCUMENT).apply{type="*/*";addCategory(Intent.CATEGORY_OPENABLE)}
+                safeStart(i)
+            }
+            "theft" -> addButton(t("Google Find Hub खोलें","Open Google Find Hub")) {
+                safeStart(Intent(Intent.ACTION_VIEW, Uri.parse("https://android.com/find")))
+            }
+            "audio","video" -> addText(t("इस बिल्ड में रिकॉर्डिंग अभी चालू नहीं है। आपकी अनुमति और Android privacy notification के बिना रिकॉर्डिंग नहीं होगी।","Recording is not active in this build. No recording will occur without your permission and Android privacy notification."),14f)
+        }
+        addButton(t("वापस","Back")) { showDashboard() }
+    }
+    private fun openPackageOrMarket(pkg:String) {
+        val launch=packageManager.getLaunchIntentForPackage(pkg)
+        if(launch!=null) safeStart(launch) else safeStart(Intent(Intent.ACTION_VIEW,Uri.parse("market://details?id=$pkg")))
+    }
+    private fun safeStart(intent:Intent) {
+        try { startActivity(intent) } catch(e:Exception) { toast(t("यह विकल्प इस फोन पर उपलब्ध नहीं है।","This option is not available on this phone.")) }
+    }
+    private fun matchWrap()=LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT)
+    private fun toast(message:String)=Toast.makeText(this,message,Toast.LENGTH_LONG).show()
 }
 
 private object SecureCredentialStore {
