@@ -148,8 +148,7 @@ class PhotosBackupActivity : Activity() {
                 }
 
                 val picked = listPickedMedia(sessionId, token)
-                cleanupSession(sessionId, token)
-                runOnUiThread { showPickedItems(picked, token) }
+                runOnUiThread { showPickedItems(picked, token, sessionId) }
             } catch (e: Exception) {
                 runOnUiThread {
                     toast("Google Photos से सूची नहीं मिली: ${e.message}")
@@ -186,9 +185,10 @@ class PhotosBackupActivity : Activity() {
         return result
     }
 
-    private fun showPickedItems(items: List<PickedMedia>, token: String) {
+    private fun showPickedItems(items: List<PickedMedia>, token: String, sessionId: String) {
         if (items.isEmpty()) {
             toast("आपने कोई फोटो या वीडियो नहीं चुना।")
+            worker.execute { cleanupSession(sessionId, token) }
             return
         }
         val labels = items.map {
@@ -210,20 +210,21 @@ class PhotosBackupActivity : Activity() {
                 }
                 toast("डाउनलोड के लिए तैयार फाइलें चुन ली गईं।")
             }
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {\n                dialog.dismiss()\n                worker.execute { cleanupSession(sessionId, token) }\n            }\n            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val selected = items.filterIndexed { index, item -> checked[index] && item.videoReady }
                 if (selected.isEmpty()) {
                     toast("डाउनलोड के लिए कोई तैयार फाइल नहीं चुनी।")
                 } else {
                     dialog.dismiss()
-                    downloadSelected(selected, token)
+                    downloadSelected(selected, token, sessionId)
                 }
             }
         }
+        dialog.setOnCancelListener { worker.execute { cleanupSession(sessionId, token) } }
         dialog.show()
     }
 
-    private fun downloadSelected(items: List<PickedMedia>, token: String) {
+    private fun downloadSelected(items: List<PickedMedia>, token: String, sessionId: String) {
         toast("${items.size} फाइलें Gallery में डाउनलोड हो रही हैं…")
         worker.execute {
             var saved = 0
@@ -237,6 +238,7 @@ class PhotosBackupActivity : Activity() {
                 }
                 runOnUiThread { /* keep the activity responsive during batch downloads */ }
             }
+            cleanupSession(sessionId, token)
             runOnUiThread {
                 AlertDialog.Builder(this)
                     .setTitle("डाउनलोड पूरा")
