@@ -69,12 +69,18 @@ class AudioRecordingService : Service() {
     }
 
     private fun stopRecording() {
-        try { recorder?.stop() } catch (_: Exception) { output?.delete() }
+        val wasRecording = recorder != null
+        var saved = false
+        try {
+            recorder?.stop()
+            saved = output?.let { it.exists() && it.length() > 0L } == true
+        } catch (_: Exception) { output?.delete() }
         try { recorder?.reset(); recorder?.release() } catch (_: Exception) { }
         recorder = null
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
-        Toast.makeText(this, "Recording saved in Smart Automation Hub/Recordings.", Toast.LENGTH_LONG).show()
+        if (saved) Toast.makeText(this, "Recording saved in Smart Automation Hub/Recordings.", Toast.LENGTH_LONG).show()
+        else if (wasRecording) Toast.makeText(this, "Recording could not be saved. Please try again.", Toast.LENGTH_LONG).show()
     }
 
     @Suppress("DEPRECATION")
