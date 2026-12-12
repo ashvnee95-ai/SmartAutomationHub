@@ -25,13 +25,13 @@ class GmailCleanerActivity : Activity() {
     private lateinit var root: LinearLayout
     private var accessToken: String? = null
     private val requestCode = 9182
-    private val scope = "https://www.googleapis.com/auth/gmail.modify"
+    private val scope = "https://mail.google.com/"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         screen()
         text("Gmail Smart Cleaner", 23f)
-        text("Google अनुमति लेकर Promotions ईमेल दिखाएँ। चुने हुए ईमेल पुष्टि के बाद हमेशा के लिए डिलीट होंगे।")
+        text("Google की Gmail अनुमति लेकर Promotions ईमेल दिखाएँ। चुने हुए ईमेल आपकी पुष्टि के बाद हमेशा के लिए डिलीट होंगे। इसके लिए Gmail की स्थायी-डिलीट अनुमति आवश्यक है।")
         button("Google खाते से कनेक्ट करें") { connectGmail() }
         button("Google Photos बैकअप → Gallery में डाउनलोड") {
             safeStartPhotosBackup()
@@ -225,7 +225,7 @@ class GmailCleanerActivity : Activity() {
                 if (failed > 0) {
                     AlertDialog.Builder(this)
                         .setTitle("Gmail डिलीट में समस्या")
-                        .setMessage("$summary\\n\\nपहली त्रुटि:\\n$firstError")
+                        .setMessage("$summary\n\nपहली त्रुटि:\n$firstError")
                         .setPositiveButton("ठीक है", null)
                         .show()
                 } else {
