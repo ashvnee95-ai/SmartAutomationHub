@@ -136,7 +136,7 @@ class MainActivity : Activity() {
         Feature("ads","Ad Blocker","Ad Blocker","अनुमति लेकर DNS VPN से चुने हुए विज्ञापन और tracker domains ब्लॉक करें।","With your consent, use DNS VPN filtering to block selected ad and tracker domains."),
         Feature("multi","Multi-Window Manager","Multi-Window Manager","Recent Apps में ऐप आइकन पर टैप करके Split screen चुनें (फोन/ऐप समर्थन पर निर्भर)।","Use the app menu in Recent Apps and choose Split screen (device/app support required)."),
         Feature("gmail","Gmail Smart Cleaner","Gmail Smart Cleaner","Gmail Promotions ईमेल की समीक्षा करें। API आधारित bulk कार्य के लिए Google OAuth setup जरूरी है।","Review Gmail Promotions. Google OAuth setup is required for API-based bulk actions."),
-        Feature("download","Download Manager","Download Manager","सीधे डाउनलोड होने वाला http/https URL डालें। डाउनलोड Android की Download सेवा में जाएगा।","Enter a direct http/https URL. Android Download Manager handles the download."),
+        Feature("download","Movie Download Manager + Download Protection","Movie Download Manager + Download Protection","सीधे media/movie URL डाउनलोड करें। सुरक्षित URL जाँच, खतरनाक executable फाइलों पर रोक और डाउनलोड से पहले पुष्टि मिलेगी।","Download direct media/movie URLs with URL validation, executable-file blocking and confirmation before download."),
         Feature("duplicate","Duplicate File Cleaner","Duplicate File Cleaner","कई फाइलें चुनें। SHA-256 से समान फाइलें खोजें; हटाने से पहले पुष्टि होगी।","Select multiple files. SHA-256 finds identical files; deletion requires confirmation."),
         Feature("theft","Anti-Theft Protection","Anti-Theft Protection","Google Find Hub खोलें। फोन खोजने के लिए आपके Google खाते और पहले से चालू सेटिंग्स की जरूरत होगी।","Open Google Find Hub. Finding a device requires your Google account and previously enabled settings."),
         Feature("audio","Background Audio Recording","Background Audio Recording","माइक्रोफोन अनुमति के बाद स्पष्ट Start/Stop और स्थायी notification के साथ रिकॉर्ड करें।","Record with explicit Start/Stop, microphone permission and an ongoing notification."),
@@ -348,7 +348,7 @@ class MainActivity : Activity() {
 
     private fun showDownloadForm() {
         baseScreen(t("Download Manager","Download Manager"))
-        addText(t("सीधा डाउनलोड URL डालें। DRM/लॉगिन-सुरक्षित स्ट्रीम डाउनलोड नहीं होंगी।","Enter a direct download URL. DRM/login-protected streams are not supported."))
+        addText(t("सीधा media/movie URL डालें। DRM/लॉगिन-सुरक्षित स्ट्रीम समर्थित नहीं हैं। केवल वही सामग्री डाउनलोड करें जिसे डाउनलोड करने का अधिकार आपके पास है।","Enter a direct media/movie URL. DRM/login-protected streams are not supported. Download only content you have the right to download."))
         val urlField = field(t("https://... डाउनलोड URL","https://... download URL"))
         root.addView(urlField, matchWrap())
         addButton(t("डाउनलोड शुरू करें","Start download")) {
@@ -357,19 +357,34 @@ class MainActivity : Activity() {
             if (uri == null || (uri.scheme != "https" && uri.scheme != "http") || uri.host.isNullOrBlank()) {
                 toast(t("सही http/https URL डालें","Enter a valid http/https URL")); return@addButton
             }
-            try {
-                val request = DownloadManager.Request(uri)
-                    .setTitle(uri.lastPathSegment ?: "Smart Hub download")
-                    .setDescription(t("Smart Automation Hub डाउनलोड","Smart Automation Hub download"))
-                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                    .setAllowedOverMetered(true)
-                    .setAllowedOverRoaming(false)
-                    .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, uri.lastPathSegment ?: "hub_download")
-                (getSystemService(DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
-                toast(t("डाउनलोड कतार में जोड़ दिया गया। Notification देखें।","Added to download queue. Check notifications."))
-            } catch (_: Exception) {
-                toast(t("डाउनलोड शुरू नहीं हुआ। URL और नेटवर्क जाँचें।","Download could not start. Check URL and network."))
+            val rawName = uri.lastPathSegment ?: "hub_download"
+            val safeName = rawName.replace(Regex("[^A-Za-z0-9._-]"), "_").take(120).ifBlank { "hub_download" }
+            val extension = safeName.substringAfterLast('.', "").lowercase()
+            val blockedExtensions = setOf("apk", "apks", "xapk", "exe", "msi", "bat", "cmd", "sh", "js", "jar", "dex")
+            if (extension in blockedExtensions) {
+                toast(t("सुरक्षा के लिए app/executable फाइल डाउनलोड रोक दी गई।","Download blocked for safety: app/executable files are not allowed."))
+                return@addButton
             }
+            val warning = if (uri.scheme == "http") t("यह लिंक encrypted नहीं है। फिर भी डाउनलोड जारी रखें?","This link is not encrypted. Continue anyway?") else t("फाइल: $safeName\\nडाउनलोड शुरू करें?","File: $safeName\\nStart download?")
+            AlertDialog.Builder(this)
+                .setTitle(t("Download Protection","Download Protection"))
+                .setMessage(warning)
+                .setNegativeButton(t("रद्द करें","Cancel"), null)
+                .setPositiveButton(t("डाउनलोड करें","Download")) { _, _ ->
+                    try {
+                        val request = DownloadManager.Request(uri)
+                            .setTitle(safeName)
+                            .setDescription(t("Smart Automation Hub सुरक्षित डाउनलोड","Smart Automation Hub protected download"))
+                            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                            .setAllowedOverMetered(true)
+                            .setAllowedOverRoaming(false)
+                            .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, safeName)
+                        (getSystemService(DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+                        toast(t("डाउनलोड कतार में जोड़ दिया गया। Notification देखें।","Added to download queue. Check notifications."))
+                    } catch (_: Exception) {
+                        toast(t("डाउनलोड शुरू नहीं हुआ। URL और नेटवर्क जाँचें।","Download could not start. Check URL and network."))
+                    }
+                }.show()
         }
         addButton(t("वापस","Back")) { showDashboard() }
     }
