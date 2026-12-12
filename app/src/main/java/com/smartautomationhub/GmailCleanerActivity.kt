@@ -106,17 +106,25 @@ class GmailCleanerActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != this.requestCode) return
-        if (resultCode != RESULT_OK || data == null) {
-            toast("Gmail अनुमति रद्द हुई।")
+        // Google may return RESULT_CANCELED with diagnostic data; attempt to
+        // parse the authorization response before treating it as a cancellation.
+        if (data == null) {
+            toast("Google अनुमति का जवाब खाली मिला (resultCode=$resultCode)। कृपया दोबारा प्रयास करें।")
             return
         }
         try {
             val result = Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(data)
-            accessToken = result.accessToken
+            val token = result.accessToken
+            if (token.isNullOrBlank()) {
+                toast("Google से अनुमति मिली, लेकिन Access Token खाली है (resultCode=$resultCode)।")
+                return
+            }
+            accessToken = token
             toast("Gmail अनुमति मिल गई।")
-            accessToken?.let { loadPromotions(it) }
+            loadPromotions(token)
         } catch (e: Exception) {
-            toast("Google अनुमति परिणाम नहीं मिला: ${e.message}")
+            val detail = e.message?.take(180) ?: e.javaClass.simpleName
+            toast("Google अनुमति परिणाम पढ़ने में समस्या (resultCode=$resultCode): $detail")
         }
     }
 
