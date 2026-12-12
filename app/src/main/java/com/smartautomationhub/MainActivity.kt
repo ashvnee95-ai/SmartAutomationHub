@@ -1,9 +1,15 @@
 package com.smartautomationhub
 
 import android.app.Activity
+import android.app.AlertDialog
+import android.app.DownloadManager
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import android.provider.DocumentsContract
+import android.provider.OpenableColumns
+import android.database.Cursor
+import android.os.Environment
 import android.os.Bundle
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -121,8 +127,8 @@ class MainActivity : Activity() {
         Feature("ads","Ad Blocker","Ad Blocker","Private DNS सेटिंग खोलें। यह फोन पर विज्ञापन कम करने में मदद कर सकता है; हर ऐप/विज्ञापन ब्लॉक होने की गारंटी नहीं।","Open Private DNS settings. This may reduce ads; it cannot guarantee blocking every ad or app."),
         Feature("multi","Multi-Window Manager","Multi-Window Manager","Recent Apps में ऐप आइकन पर टैप करके Split screen चुनें (फोन/ऐप समर्थन पर निर्भर)।","Use the app menu in Recent Apps and choose Split screen (device/app support required)."),
         Feature("gmail","Gmail Smart Cleaner","Gmail Smart Cleaner","Gmail खोलें। ईमेल अलग लेबल में भेजने और हटाने से पहले आपकी समीक्षा की सुविधा आगे जोड़ी जाएगी।","Open Gmail. Review-before-move and bulk review workflows still need implementation."),
-        Feature("download","Download Manager","Download Manager","डाउनलोड चुनने के लिए फाइल पिकर खोलें। यह अभी डाउनलोड कतार/पॉज़-रिज़्यूम सेवा नहीं है।","Choose a file with the picker. This is not yet a download queue or pause/resume service."),
-        Feature("duplicate","Duplicate File Cleaner","Duplicate File Cleaner","फाइल चुनें। अभी केवल चयन उपलब्ध है; डुप्लीकेट स्कैन/डिलीट सुविधा आगे जोड़ी जाएगी।","Select files. Duplicate scanning and deletion are not implemented yet."),
+        Feature("download","Download Manager","Download Manager","सीधे डाउनलोड होने वाला http/https URL डालें। डाउनलोड Android की Download सेवा में जाएगा।","Enter a direct http/https URL. Android Download Manager handles the download."),
+        Feature("duplicate","Duplicate File Cleaner","Duplicate File Cleaner","कई फाइलें चुनें। SHA-256 से समान फाइलें खोजें; हटाने से पहले पुष्टि होगी।","Select multiple files. SHA-256 finds identical files; deletion requires confirmation."),
         Feature("theft","Anti-Theft Protection","Anti-Theft Protection","Google Find Hub खोलें। फोन खोजने के लिए आपके Google खाते और पहले से चालू सेटिंग्स की जरूरत होगी।","Open Google Find Hub. Finding a device requires your Google account and previously enabled settings."),
         Feature("audio","Background Audio Recording","Background Audio Recording","ऑडियो रिकॉर्डिंग इंजन अभी उपलब्ध नहीं है। इसे माइक्रोफोन अनुमति, स्पष्ट Start/Stop और स्थायी notification के साथ जोड़ा जाएगा।","Recording engine is not ready. It will require microphone permission, clear Start/Stop and an ongoing notification."),
         Feature("video","Background Video Recording","Background Video Recording","वीडियो रिकॉर्डिंग इंजन अभी उपलब्ध नहीं है। इसे कैमरा/माइक्रोफोन अनुमति, स्पष्ट Start/Stop और स्थायी notification के साथ जोड़ा जाएगा।","Recording engine is not ready. It will require camera/microphone permission, clear Start/Stop and an ongoing notification.")
@@ -151,10 +157,8 @@ class MainActivity : Activity() {
             "ads" -> addButton(t("Private DNS सेटिंग खोलें","Open Private DNS settings")) { safeStart(Intent(Settings.ACTION_WIRELESS_SETTINGS)) }
             "multi" -> addButton(t("Recent Apps खोलें","Open Recent Apps")) { toast(t("नीचे से ऊपर स्वाइप करके रुकें, फिर ऐप आइकन से Split screen चुनें।","Swipe up and hold, then choose Split screen from an app icon.")) }
             "gmail" -> addButton(t("Gmail खोलें","Open Gmail")) { openPackageOrMarket("com.google.android.gm") }
-            "download","duplicate" -> addButton(t("फाइल चुनें","Choose file")) {
-                val i=Intent(Intent.ACTION_OPEN_DOCUMENT).apply{type="*/*";addCategory(Intent.CATEGORY_OPENABLE)}
-                safeStart(i)
-            }
+            "download" -> showDownloadForm()
+            "duplicate" -> chooseFilesForDuplicateScan()
             "theft" -> addButton(t("Google Find Hub खोलें","Open Google Find Hub")) {
                 safeStart(Intent(Intent.ACTION_VIEW, Uri.parse("https://android.com/find")))
             }
@@ -162,6 +166,110 @@ class MainActivity : Activity() {
         }
         addButton(t("वापस","Back")) { showDashboard() }
     }
+
+    private val PICK_DUPLICATES = 7412
+
+    private fun showDownloadForm() {
+        baseScreen(t("Download Manager","Download Manager"))
+        addText(t("सीधा डाउनलोड URL डालें। DRM/लॉगिन-सुरक्षित स्ट्रीम डाउनलोड नहीं होंगी।","Enter a direct download URL. DRM/login-protected streams are not supported."))
+        val urlField = field(t("https://... डाउनलोड URL","https://... download URL"))
+        root.addView(urlField, matchWrap())
+        addButton(t("डाउनलोड शुरू करें","Start download")) {
+            val raw = urlField.text.toString().trim()
+            val uri = try { Uri.parse(raw) } catch (_: Exception) { null }
+            if (uri == null || (uri.scheme != "https" && uri.scheme != "http") || uri.host.isNullOrBlank()) {
+                toast(t("सही http/https URL डालें","Enter a valid http/https URL")); return@addButton
+            }
+            try {
+                val request = DownloadManager.Request(uri)
+                    .setTitle(uri.lastPathSegment ?: "Smart Hub download")
+                    .setDescription(t("Smart Automation Hub डाउनलोड","Smart Automation Hub download"))
+                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    .setAllowedOverMetered(true)
+                    .setAllowedOverRoaming(false)
+                    .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, uri.lastPathSegment ?: "hub_download")
+                (getSystemService(DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+                toast(t("डाउनलोड कतार में जोड़ दिया गया। Notification देखें।","Added to download queue. Check notifications."))
+            } catch (_: Exception) {
+                toast(t("डाउनलोड शुरू नहीं हुआ। URL और नेटवर्क जाँचें।","Download could not start. Check URL and network."))
+            }
+        }
+        addButton(t("वापस","Back")) { showDashboard() }
+    }
+
+    private fun chooseFilesForDuplicateScan() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            type = "*/*"
+            addCategory(Intent.CATEGORY_OPENABLE)
+            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        }
+        try { startActivityForResult(intent, PICK_DUPLICATES) }
+        catch (_: Exception) { toast(t("फाइल पिकर उपलब्ध नहीं है।","File picker is unavailable.")) }
+    }
+
+    @Deprecated("Legacy result callback for Android compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != PICK_DUPLICATES || resultCode != RESULT_OK || data == null) return
+        val uris = mutableListOf<Uri>()
+        data.clipData?.let { clip -> for (i in 0 until clip.itemCount) uris.add(clip.getItemAt(i).uri) }
+        if (uris.isEmpty()) data.data?.let { uris.add(it) }
+        if (uris.size < 2) { toast(t("कम से कम 2 फाइलें चुनें।","Select at least 2 files.")); return }
+        val groups = linkedMapOf<String, MutableList<Pair<Uri, String>>>()
+        for (uri in uris) {
+            try {
+                val digest = MessageDigest.getInstance("SHA-256")
+                contentResolver.openInputStream(uri)?.use { input ->
+                    val buffer = ByteArray(65536)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        digest.update(buffer, 0, count)
+                    }
+                } ?: continue
+                val hash = digest.digest().joinToString("") { "%02x".format(it) }
+                groups.getOrPut(hash) { mutableListOf() }.add(uri to displayName(uri))
+            } catch (_: Exception) { }
+        }
+        val duplicates = groups.values.filter { it.size > 1 }.flatten()
+        if (duplicates.isEmpty()) {
+            toast(t("चुनी गई फाइलों में डुप्लीकेट नहीं मिलीं।","No duplicates found in selected files.")); return
+        }
+        val checked = BooleanArray(duplicates.size)
+        val labels = duplicates.map { it.second }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle(t("डुप्लीकेट फाइलें मिलीं","Duplicate files found"))
+            .setMultiChoiceItems(labels, checked) { _, which, selected -> checked[which] = selected }
+            .setPositiveButton(t("चुनी फाइलें हटाएँ","Delete selected")) { _, _ ->
+                val selected = duplicates.filterIndexed { index, _ -> checked[index] }
+                if (selected.isEmpty()) { toast(t("कोई फाइल नहीं चुनी।","No files selected.")); return@setPositiveButton }
+                AlertDialog.Builder(this)
+                    .setMessage(t(selected.size.toString() + " फाइलें हटाएँ? यह वापस नहीं हो सकता।","Delete " + selected.size + " files? This cannot be undone."))
+                    .setNegativeButton(t("रद्द","Cancel"), null)
+                    .setPositiveButton(t("हटाएँ","Delete")) { _, _ ->
+                        var deleted = 0
+                        selected.forEach { item ->
+                            try { if (DocumentsContract.deleteDocument(contentResolver, item.first)) deleted++ } catch (_: Exception) { }
+                        }
+                        toast(t(deleted.toString() + " फाइलें हटाई गईं।","Deleted " + deleted + " files."))
+                    }.show()
+            }
+            .setNegativeButton(t("रद्द","Cancel"), null)
+            .show()
+    }
+
+    private fun displayName(uri: Uri): String {
+        var name = uri.lastPathSegment ?: "File"
+        var cursor: Cursor? = null
+        try {
+            cursor = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            if (cursor != null && cursor.moveToFirst()) name = cursor.getString(0) ?: name
+        } catch (_: Exception) {
+        } finally { cursor?.close() }
+        return name
+    }
+
     private fun openPackageOrMarket(pkg:String) {
         val launch=packageManager.getLaunchIntentForPackage(pkg)
         if(launch!=null) safeStart(launch) else safeStart(Intent(Intent.ACTION_VIEW,Uri.parse("market://details?id=$pkg")))
