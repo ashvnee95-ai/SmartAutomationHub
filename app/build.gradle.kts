@@ -19,3 +19,8 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 }
+
+
+dependencies {
+    implementation("com.google.android.gms:play-services-auth:22.0.0")
+}
