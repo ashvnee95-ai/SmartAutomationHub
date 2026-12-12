@@ -52,7 +52,12 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         language = prefs.getString("language", "hi") ?: "hi"
-        if (prefs.getBoolean("language_chosen", false)) routeToAuth() else showLanguagePicker()
+        if (prefs.getBoolean("language_chosen", false)) {
+            if (prefs.getBoolean("logged_in", false) && SecureCredentialStore.hasAccount(this)) {
+                sessionToken = UUID.randomUUID().toString()
+                showDashboard()
+            } else routeToAuth()
+        } else showLanguagePicker()
     }
 
     private fun t(hi: String, en: String): String = if (language == "hi") hi else en
@@ -108,7 +113,7 @@ class MainActivity : Activity() {
             if(u.length<3){toast(t("यूज़रनेम कम से कम 3 अक्षर का रखें","Username must be at least 3 characters"));return@addButton}
             if(p.length<8){toast(t("पासवर्ड कम से कम 8 अक्षर का रखें","Password must be at least 8 characters"));return@addButton}
             if(p!=confirm.text.toString()){toast(t("दोनों पासवर्ड एक जैसे नहीं हैं","Passwords do not match"));return@addButton}
-            try { SecureCredentialStore.create(this,u,p); sessionToken=UUID.randomUUID().toString(); showDashboard() }
+            try { SecureCredentialStore.create(this,u,p); sessionToken=UUID.randomUUID().toString(); prefs.edit().putBoolean("logged_in", true).apply(); showDashboard() }
             catch(e:Exception){toast(t("अकाउंट नहीं बन पाया। दोबारा कोशिश करें।","Could not create account. Please try again."))}
         }
         addButton(t("भाषा बदलें","Change language")) { showLanguagePicker() }
@@ -119,7 +124,7 @@ class MainActivity : Activity() {
         root.addView(user,matchWrap()); root.addView(pass,matchWrap())
         addButton(t("लॉगिन","Sign in")) {
             try { if(SecureCredentialStore.verify(this,user.text.toString().trim(),pass.text.toString())) {
-                sessionToken=UUID.randomUUID().toString(); showDashboard()
+                sessionToken=UUID.randomUUID().toString(); prefs.edit().putBoolean("logged_in", true).apply(); showDashboard()
             } else toast(t("यूज़रनेम या पासवर्ड गलत है","Incorrect username or password")) }
             catch(e:Exception){toast(t("सुरक्षित लॉगिन में समस्या आई।","Secure login error."))}
         }
@@ -151,7 +156,7 @@ class MainActivity : Activity() {
             card.addView(TextView(this).apply { text=t("खोलने के लिए टैप करें","Tap to open"); textSize=13f; setTextColor(0xFF526174.toInt()) })
             root.addView(card,LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT).apply{bottomMargin=12})
         }
-        addButton(t("लॉगआउट","Sign out")) { sessionToken=null; showLogin() }
+        addButton(t("लॉगआउट","Sign out")) { sessionToken=null; prefs.edit().remove("logged_in").apply(); showLogin() }
         addText(t("यह स्थानीय लॉगिन है; ऑनलाइन/क्लाउड अकाउंट नहीं। जिन फीचर्स के आगे सेटअप बाकी है, उन्हें अभी पूर्ण सुविधा न समझें।","This is local authentication, not a cloud account. Features marked as not ready are not yet fully implemented."),12f)
     }
     private fun openFeature(f: Feature) {
