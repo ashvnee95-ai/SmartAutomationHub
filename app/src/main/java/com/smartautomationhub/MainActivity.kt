@@ -169,7 +169,19 @@ class MainActivity : Activity() {
                 addButton(t("Ad Blocker बंद करें","Stop Ad Blocker")) { stopAdBlockVpn() }
                 addButton(t("Private DNS सेटिंग खोलें","Open Private DNS settings")) { safeStart(Intent(Settings.ACTION_WIRELESS_SETTINGS)) }
             }
-            "multi" -> addButton(t("Recent Apps खोलें","Open Recent Apps")) { toast(t("नीचे से ऊपर स्वाइप करके रुकें, फिर ऐप आइकन से Split screen चुनें।","Swipe up and hold, then choose Split screen from an app icon.")) }
+            "multi" -> {
+                addText(t("महत्वपूर्ण: Android किसी सामान्य ऐप को खुद से Recent Apps या Split Screen जबरन चालू करने की अनुमति नहीं देता। यह स्क्रीन आपको सही तरीके से फीचर इस्तेमाल करने में मदद करेगी।","Important: Android does not let an ordinary app force-open Recents or force-enable split screen. This screen guides you through the supported system steps."),14f)
+                addButton(t("Split Screen शुरू करने के चरण देखें","Show Split Screen steps")) {
+                    AlertDialog.Builder(this)
+                        .setTitle(t("OPPO / ColorOS में Split Screen","Split Screen on OPPO / ColorOS"))
+                        .setMessage(t("1. इस ऐप को खुला रहने दें।\n2. स्क्रीन के नीचे से ऊपर स्वाइप करें और बीच में रुकें (Recent Apps)।\n3. Smart Automation Hub के कार्ड पर ऊपर दिख रहे तीन डॉट या ऐप आइकन पर टैप करें।\n4. Split Screen चुनें।\n5. दूसरी ऐप चुनें।\n\nअगर Split Screen विकल्प नहीं दिखता, तो ColorOS उस ऐप या मौजूदा स्थिति में इसकी अनुमति नहीं दे रहा है। कुछ ऐप Split Screen सपोर्ट नहीं करते।","1. Keep this app open.\n2. Swipe up from the bottom and pause to open Recent Apps.\n3. Tap the three dots or app icon on the Smart Automation Hub card.\n4. Choose Split Screen.\n5. Select the second app.\n\nIf Split Screen is missing, ColorOS may not allow it for that app or current state. Some apps do not support split screen."))
+                        .setPositiveButton(t("समझ गया","Got it"), null)
+                        .show()
+                }
+                addButton(t("फोन की App Info खोलें","Open app info")) {
+                    safeStart(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + packageName)))
+                }
+            }
             "gmail" -> {
                 addText(t("Google से Gmail अनुमति लेकर Promotions ईमेल दिखाएँ। चुने हुए संदेश पहले Trash में जाएँगे; स्थायी रूप से हटाने का नियंत्रण Gmail में रहेगा।","Authorize Gmail access to review Promotions. Selected messages are moved to Trash first; permanent deletion remains under Gmail."),14f)
                 addButton(t("Gmail से कनेक्ट करें / ईमेल देखें","Connect Gmail / Review emails")) {
