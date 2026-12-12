@@ -173,6 +173,18 @@ jobs:
               raise Exception("Verified MainActivity.kt source file not found")
           p.parent.mkdir(parents=True, exist_ok=True)
           p.write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
+
+          # Overlay the verified manifest and all app Kotlin sources after the legacy ZIP.
+          manifest_source = Path("app/src/main/AndroidManifest.xml")
+          manifest_target = Path("extracted/app/src/main/AndroidManifest.xml")
+          manifest_target.parent.mkdir(parents=True, exist_ok=True)
+          manifest_target.write_text(manifest_source.read_text(encoding="utf-8"), encoding="utf-8")
+          source_dir = Path("app/src/main/java/com/smartautomationhub")
+          target_dir = Path("extracted/app/src/main/java/com/smartautomationhub")
+          target_dir.mkdir(parents=True, exist_ok=True)
+          for kotlin_file in source_dir.glob("*.kt"):
+              (target_dir / kotlin_file.name).write_text(kotlin_file.read_text(encoding="utf-8"), encoding="utf-8")
+
           s = p.read_text(encoding="utf-8")
 
           # New bilingual MainActivity already contains login; skip legacy text patching.
