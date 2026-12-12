@@ -121,7 +121,7 @@ class AdBlockVpnService : VpnService() {
             if (domains.isNotEmpty()) {
                 remoteBlocked = domains
                 getSharedPreferences("hub_adblock_stats", MODE_PRIVATE).edit()
-                    .putString("remote_domains", domains.joinToString("\\n"))
+                    .putString("remote_domains", domains.joinToString("\n"))
                     .putLong("blocklist_updated_at", System.currentTimeMillis())
                     .apply()
             }
