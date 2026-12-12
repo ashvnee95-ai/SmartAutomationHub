@@ -23,7 +23,7 @@ class AdBlockVpnService : VpnService() {
     private var worker: Thread? = null
     private val channel = "hub_adblock_vpn"
     private val blocked = setOf(
-        "doubleclick.net", "googlesyndication.com", "googleadservices.com",
+        "doubleclick.net", "googlesyndication.com", "googleadservices.com", "adsafeprotected.com", "amazon-adsystem.com",
         "adservice.google.com", "adnxs.com", " 광고.com",
         "adsystem.com", "adform.net", "adroll.com", "taboola.com",
         "outbrain.com", "scorecardresearch.com", "app-measurement.com",
