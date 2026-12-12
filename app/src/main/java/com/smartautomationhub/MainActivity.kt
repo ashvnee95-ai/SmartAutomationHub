@@ -177,7 +177,14 @@ class MainActivity : Activity() {
                 addText(t("अब तक ब्लॉक हुए DNS अनुरोध: $blockedCount","DNS requests blocked so far: $blockedCount"),13f)
                 addButton(t("DNS Ad Blocker चालू करें","Start DNS Ad Blocker")) { requestAdBlockVpn() }
                 addButton(t("Ad Blocker बंद करें","Stop Ad Blocker")) { stopAdBlockVpn() }
-                addButton(t("Private DNS सेटिंग खोलें","Open Private DNS settings")) { safeStart(Intent(Settings.ACTION_WIRELESS_SETTINGS)) }
+                addText(t("ध्यान दें: Android का Private DNS चालू रहने पर कुछ फोन DNS फ़िल्टर को बायपास कर सकते हैं। जाँच के लिए Private DNS को Off करें; इससे DNS क्वेरी की एन्क्रिप्शन सुरक्षा कम हो सकती है। इसे अपनी समझ से ही बदलें। YouTube/Instagram के सभी विज्ञापन DNS से ब्लॉक नहीं हो सकते।","Note: Android Private DNS may bypass local DNS filtering on some phones. For diagnosis, set Private DNS to Off; this reduces DNS-query encryption. Change it only if you accept that trade-off. DNS filtering cannot block every YouTube/Instagram ad."),13f)
+                addButton(t("Private DNS की सही सेटिंग खोलें","Open Private DNS settings")) {
+                    try {
+                        startActivity(Intent("android.settings.PRIVATE_DNS_SETTINGS"))
+                    } catch (_: Exception) {
+                        safeStart(Intent(Settings.ACTION_WIRELESS_SETTINGS))
+                    }
+                }
             }
             "multi" -> {
                 addText(t("महत्वपूर्ण: Android किसी सामान्य ऐप को खुद से Recent Apps या Split Screen जबरन चालू करने की अनुमति नहीं देता। यह स्क्रीन आपको सही तरीके से फीचर इस्तेमाल करने में मदद करेगी।","Important: Android does not let an ordinary app force-open Recents or force-enable split screen. This screen guides you through the supported system steps."),14f)
