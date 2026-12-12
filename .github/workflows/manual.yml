@@ -175,6 +175,12 @@ jobs:
           p.write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
           s = p.read_text(encoding="utf-8")
 
+          # New bilingual MainActivity already contains login; skip legacy text patching.
+          if "language_chosen" in s:
+              p.write_text(s, encoding="utf-8")
+              print("Bilingual source preserved; legacy login patch skipped")
+              raise SystemExit(0)
+
           # Kotlin compatibility fixes
           s = s.replace("singleLine = true", "setSingleLine(true)")
           s = s.replace("ACTION_PRIVATE_DNS_SETTINGS", "ACTION_WIRELESS_SETTINGS")
