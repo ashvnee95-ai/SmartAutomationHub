@@ -41,6 +41,7 @@ class AdBlockVpnService : VpnService() {
         "securepubads.g.doubleclick.net", "ad.doubleclick.net", "adclick.g.doubleclick.net"
     )
     @Volatile private var allowlist: Set<String> = emptySet()
+    @Volatile private var remoteBlocked: Set<String> = emptySet()
     private val blockedCounter = AtomicInteger(0)
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -53,6 +54,10 @@ class AdBlockVpnService : VpnService() {
         allowlist = getSharedPreferences("hub_adblock", MODE_PRIVATE)
             .getStringSet("allowlist", emptySet())?.map { it.lowercase().trim().removePrefix("*.") }?.toSet() ?: emptySet()
         blockedCounter.set(getSharedPreferences("hub_adblock_stats", MODE_PRIVATE).getInt("blocked_count", 0))
+        val stats = getSharedPreferences("hub_adblock_stats", MODE_PRIVATE)
+        remoteBlocked = stats.getString("remote_domains", "")?.split('\n')
+            ?.filter { it.isNotBlank() }?.toSet() ?: emptySet()
+
         createChannel()
         val stop = PendingIntent.getService(this, 91, Intent(this, AdBlockVpnService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -67,19 +72,63 @@ class AdBlockVpnService : VpnService() {
             startForeground(91, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         } else startForeground(91, notification)
 
+        running = true
+        worker = Thread {
+            refreshRemoteBlocklist()
+            if (!running) return@Thread
+            try {
+                val fd = Builder()
+                    .setSession("Smart Hub DNS Filter")
+                    .setMtu(1500)
+                    .addAddress("10.88.0.2", 32)
+                    .addDnsServer("10.88.0.1")
+                    .addRoute("10.88.0.1", 32)
+                    .establish() ?: throw IllegalStateException("VPN permission not granted")
+                tunnel = fd
+                if (running) processPackets(fd)
+            } catch (_: Exception) {
+                if (running) stopVpn()
+            }
+        }.also { it.name = "HubDnsFilter"; it.start() }
+    }
+
+    /** Refresh a maintained hosts list before establishing the VPN; cached data remains as fallback. */
+    private fun refreshRemoteBlocklist() {
+        var connection: java.net.HttpURLConnection? = null
         try {
-            tunnel = Builder()
-                .setSession("Smart Hub DNS Filter")
-                .setMtu(1500)
-                .addAddress("10.88.0.2", 32)
-                .addDnsServer("10.88.0.1")
-                .addRoute("10.88.0.1", 32)
-                .establish()
-            val fd = tunnel ?: throw IllegalStateException("VPN permission not granted")
-            running = true
-            worker = Thread { processPackets(fd) }.also { it.name = "HubDnsFilter"; it.start() }
+            connection = (java.net.URL("https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts").openConnection()
+                as java.net.HttpURLConnection).apply {
+                connectTimeout = 8000
+                readTimeout = 12000
+                requestMethod = "GET"
+            }
+            if (connection.responseCode !in 200..299) return
+            val domains = linkedSetOf<String>()
+            connection.inputStream.bufferedReader().useLines { lines ->
+                lines.forEach { line ->
+                    if (domains.size < 25000) {
+                        val parts = line.trim().split(Regex("\\s+"))
+                        if (parts.size >= 2 && (parts[0] == "0.0.0.0" || parts[0] == "127.0.0.1")) {
+                            val host = parts[1].lowercase().trimEnd('.')
+                            if (host.contains(".") && host != "localhost" && !host.endsWith(".local") &&
+                                host.length <= 253 && host.all { ch -> ch.isLetterOrDigit() || ch == '.' || ch == '-' }) {
+                                domains.add(host)
+                            }
+                        }
+                    }
+                }
+            }
+            if (domains.isNotEmpty()) {
+                remoteBlocked = domains
+                getSharedPreferences("hub_adblock_stats", MODE_PRIVATE).edit()
+                    .putString("remote_domains", domains.joinToString("\\n"))
+                    .putLong("blocklist_updated_at", System.currentTimeMillis())
+                    .apply()
+            }
         } catch (_: Exception) {
-            stopVpn()
+            // Keep the cached and built-in lists if the network is unavailable.
+        } finally {
+            connection?.disconnect()
         }
     }
 
@@ -110,8 +159,8 @@ class AdBlockVpnService : VpnService() {
         if (destPort != 53 || udpLength < 20 || length < ihl + udpLength) return null
         val dns = data.copyOfRange(ihl + 8, ihl + udpLength)
         val domain = readQuestionName(dns) ?: return null
-        val isAllowed = allowlist.any { domain == it || domain.endsWith(".$it") }
-        val isBlocked = !isAllowed && blocked.any { domain == it || domain.endsWith(".$it") }
+        val isAllowed = matchesDomain(domain, allowlist)
+        val isBlocked = !isAllowed && (matchesDomain(domain, blocked) || matchesDomain(domain, remoteBlocked))
         if (isBlocked) {
             val count = blockedCounter.incrementAndGet()
             if (count % 5 == 0) getSharedPreferences("hub_adblock_stats", MODE_PRIVATE).edit().putInt("blocked_count", count).apply()
@@ -120,6 +169,17 @@ class AdBlockVpnService : VpnService() {
         val sourceIp = data.copyOfRange(12, 16)
         val destIp = data.copyOfRange(16, 20)
         return wrapUdp(sourceIp = destIp, destIp = sourceIp, sourcePort = 53, destPort = sourcePort, payload = dnsResponse)
+    }
+
+    private fun matchesDomain(domain: String, domains: Set<String>): Boolean {
+        var candidate = domain
+        while (candidate.isNotEmpty()) {
+            if (domains.contains(candidate)) return true
+            val dot = candidate.indexOf('.')
+            if (dot < 0) return false
+            candidate = candidate.substring(dot + 1)
+        }
+        return false
     }
 
     private fun readQuestionName(dns: ByteArray): String? {
