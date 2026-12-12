@@ -267,6 +267,14 @@ jobs:
       - name: Build APK
         run: gradle -p extracted :app:assembleDebug
 
+      - name: Get Android OAuth SHA-1 fingerprint
+        run: |
+          set -e
+          APK=$(find extracted/app/build/outputs/apk/debug -name '*.apk' -print -quit)
+          echo "APK: $APK"
+          keytool -printcert -jarfile "$APK" | tee signing-certificate.txt
+          echo "SHA-1 fingerprint is shown above; use it in Google Cloud Android OAuth client."
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
