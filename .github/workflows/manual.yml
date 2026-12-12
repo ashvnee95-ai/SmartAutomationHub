@@ -3,6 +3,7 @@ name: Build SmartAutomationHub APK
 on:
   push:
     branches:
+      - main
       - ashvnee95-ai-patch-1
   workflow_dispatch:
 
