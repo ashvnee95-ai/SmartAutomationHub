@@ -347,7 +347,7 @@ class MainActivity : Activity() {
     private val PICK_DUPLICATES = 7412
 
     private fun showDownloadForm() {
-        baseScreen(t("Download Manager","Download Manager"))
+        baseScreen(t("Movie Download Manager + Download Protection","Movie Download Manager + Download Protection"))
         addText(t("सीधा media/movie URL डालें। DRM/लॉगिन-सुरक्षित स्ट्रीम समर्थित नहीं हैं। केवल वही सामग्री डाउनलोड करें जिसे डाउनलोड करने का अधिकार आपके पास है।","Enter a direct media/movie URL. DRM/login-protected streams are not supported. Download only content you have the right to download."))
         val urlField = field(t("https://... डाउनलोड URL","https://... download URL"))
         root.addView(urlField, matchWrap())
