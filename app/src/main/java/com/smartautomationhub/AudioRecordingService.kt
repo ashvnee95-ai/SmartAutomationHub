@@ -49,7 +49,7 @@ class AudioRecordingService : Service() {
         try {
             val dir = File(getExternalFilesDir(null), "Recordings").apply { mkdirs() }
             output = File(dir, "Audio_${System.currentTimeMillis()}.m4a")
-            val r = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(this) else @Suppress("DEPRECATION") MediaRecorder()
+            val r = newRecorder()
             recorder = r
             r.setAudioSource(MediaRecorder.AudioSource.MIC)
             r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
@@ -76,6 +76,9 @@ class AudioRecordingService : Service() {
         stopSelf()
         Toast.makeText(this, "Recording saved in Smart Automation Hub/Recordings.", Toast.LENGTH_LONG).show()
     }
+
+    @Suppress("DEPRECATION")
+    private fun newRecorder(): MediaRecorder = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(this) else MediaRecorder()
 
     private fun createChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
