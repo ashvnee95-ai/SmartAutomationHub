@@ -10,8 +10,8 @@ android {
         applicationId = "com.smartautomationhub"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3"
+        versionCode = 4
+        versionName = "0.4"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -19,7 +19,6 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 }
-
 
 dependencies {
     implementation("com.google.android.gms:play-services-auth:22.0.0")
