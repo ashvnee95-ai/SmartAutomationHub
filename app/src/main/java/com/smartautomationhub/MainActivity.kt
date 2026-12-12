@@ -3,6 +3,8 @@ package com.smartautomationhub
 import android.app.Activity
 import android.Manifest
 import android.content.pm.PackageManager
+import android.app.admin.DevicePolicyManager
+import android.content.ComponentName
 import android.app.AlertDialog
 import android.app.DownloadManager
 import android.content.Intent
@@ -168,8 +170,11 @@ class MainActivity : Activity() {
             }
             "download" -> showDownloadForm()
             "duplicate" -> chooseFilesForDuplicateScan()
-            "theft" -> addButton(t("Google Find Hub खोलें","Open Google Find Hub")) {
-                safeStart(Intent(Intent.ACTION_VIEW, Uri.parse("https://android.com/find")))
+            "theft" -> {
+                addText(t("Find Hub से अपना फोन खोजें। Device Admin चालू करने पर आप इस ऐप से भी फोन की स्क्रीन लॉक कर सकते हैं। Device Admin अनुमति केवल आपके स्पष्ट चयन के बाद सक्रिय होगी।","Use Find Hub to locate your phone. If you enable Device Admin, this app can also lock the screen. Device Admin is enabled only after your explicit approval."),14f)
+                addButton(t("Google Find Hub खोलें","Open Google Find Hub")) { safeStart(Intent(Intent.ACTION_VIEW, Uri.parse("https://android.com/find"))) }
+                addButton(t("फोन लॉक करने की अनुमति सेट करें","Set up phone lock permission")) { enableDeviceAdmin() }
+                addButton(t("अभी फोन लॉक करें","Lock phone now")) { lockPhoneNow() }
             }
             "audio" -> {
                 addText(t("रिकॉर्डिंग शुरू करने पर Android का माइक्रोफोन संकेत और स्थायी notification दिखेगा। फाइल ऐप के निजी Recordings फोल्डर में सेव होगी।","Starting recording shows Android microphone indicator and an ongoing notification. Files are saved in the app private Recordings folder."),14f)
@@ -186,6 +191,30 @@ class MainActivity : Activity() {
     }
 
 
+
+
+    private fun adminComponent() = ComponentName(this, HubDeviceAdminReceiver::class.java)
+
+    private fun enableDeviceAdmin() {
+        val manager = getSystemService(DEVICE_POLICY_SERVICE) as DevicePolicyManager
+        if (manager.isAdminActive(adminComponent())) {
+            toast(t("Device Admin पहले से चालू है।","Device Admin is already enabled.")); return
+        }
+        val intent = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
+            putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, adminComponent())
+            putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, t("इस अनुमति से ऐप आपके अनुरोध पर फोन लॉक कर सकेगा।","This permission lets the app lock the phone when you request it."))
+        }
+        safeStart(intent)
+    }
+
+    private fun lockPhoneNow() {
+        val manager = getSystemService(DEVICE_POLICY_SERVICE) as DevicePolicyManager
+        if (!manager.isAdminActive(adminComponent())) {
+            toast(t("पहले Device Admin अनुमति चालू करें।","Enable Device Admin permission first.")); return
+        }
+        try { manager.lockNow() }
+        catch (_: Exception) { toast(t("फोन लॉक नहीं हो सका।","Could not lock the phone.")) }
+    }
 
     private val VIDEO_PERMISSION_REQUEST = 7414
 
