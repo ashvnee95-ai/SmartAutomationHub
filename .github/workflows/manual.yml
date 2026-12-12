@@ -165,6 +165,7 @@ jobs:
           python3 - <<'PYCODE'
           from pathlib import Path
           import re
+          import shutil
 
           # Use the verified repository source instead of the older ZIP copy
           source = Path("app/src/main/java/com/smartautomationhub/MainActivity.kt")
@@ -184,6 +185,13 @@ jobs:
           target_dir.mkdir(parents=True, exist_ok=True)
           for kotlin_file in source_dir.glob("*.kt"):
               (target_dir / kotlin_file.name).write_text(kotlin_file.read_text(encoding="utf-8"), encoding="utf-8")
+          res_source = Path("app/src/main/res")
+          res_target = Path("extracted/app/src/main/res")
+          if res_source.exists():
+              shutil.copytree(res_source, res_target, dirs_exist_ok=True)
+          gradle_source = Path("app/build.gradle.kts")
+          if gradle_source.exists():
+              Path("extracted/app/build.gradle.kts").write_text(gradle_source.read_text(encoding="utf-8"), encoding="utf-8")
 
           s = p.read_text(encoding="utf-8")
 
