@@ -1,6 +1,8 @@
 package com.smartautomationhub
 
 import android.app.Activity
+import android.Manifest
+import android.content.pm.PackageManager
 import android.app.AlertDialog
 import android.app.DownloadManager
 import android.content.Intent
@@ -162,9 +164,50 @@ class MainActivity : Activity() {
             "theft" -> addButton(t("Google Find Hub खोलें","Open Google Find Hub")) {
                 safeStart(Intent(Intent.ACTION_VIEW, Uri.parse("https://android.com/find")))
             }
-            "audio","video" -> addText(t("इस बिल्ड में रिकॉर्डिंग अभी चालू नहीं है। आपकी अनुमति और Android privacy notification के बिना रिकॉर्डिंग नहीं होगी।","Recording is not active in this build. No recording will occur without your permission and Android privacy notification."),14f)
+            "audio" -> {
+                addText(t("रिकॉर्डिंग शुरू करने पर Android का माइक्रोफोन संकेत और स्थायी notification दिखेगा। फाइल ऐप के निजी Recordings फोल्डर में सेव होगी।","Starting recording shows Android microphone indicator and an ongoing notification. Files are saved in the app private Recordings folder."),14f)
+                addButton(t("ऑडियो रिकॉर्डिंग शुरू करें","Start audio recording")) { startAudioRecording() }
+                addButton(t("रिकॉर्डिंग बंद करें","Stop recording")) { stopAudioRecording() }
+            }
+            "video" -> addText(t("वीडियो रिकॉर्डिंग इंजन अभी तैयार नहीं है। कैमरा अनुमति और foreground camera service जोड़ना बाकी है।","Video recording engine is not ready yet. Camera permission and foreground camera service are still required."),14f)
         }
         addButton(t("वापस","Back")) { showDashboard() }
+    }
+
+
+    private val AUDIO_PERMISSION_REQUEST = 7413
+
+    private fun startAudioRecording() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), AUDIO_PERMISSION_REQUEST)
+            return
+        }
+        try {
+            val intent = Intent(this, AudioRecordingService::class.java).setAction(AudioRecordingService.ACTION_START)
+            startForegroundService(intent)
+            toast(t("ऑडियो रिकॉर्डिंग शुरू की जा रही है।","Starting audio recording."))
+        } catch (_: Exception) {
+            toast(t("रिकॉर्डिंग शुरू नहीं हुई। अनुमति और notification सेटिंग जाँचें।","Could not start recording. Check permission and notification settings."))
+        }
+    }
+
+    private fun stopAudioRecording() {
+        try {
+            val intent = Intent(this, AudioRecordingService::class.java).setAction(AudioRecordingService.ACTION_STOP)
+            startService(intent)
+            toast(t("रिकॉर्डिंग बंद करने का अनुरोध भेजा।","Sent request to stop recording."))
+        } catch (_: Exception) {
+            toast(t("रिकॉर्डिंग बंद नहीं हो सकी।","Could not stop recording."))
+        }
+    }
+
+    @Deprecated("Permission callback")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == AUDIO_PERMISSION_REQUEST) {
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) startAudioRecording()
+            else toast(t("माइक्रोफोन अनुमति के बिना रिकॉर्डिंग नहीं होगी।","Recording requires microphone permission."))
+        }
     }
 
     private val PICK_DUPLICATES = 7412
