@@ -30,6 +30,7 @@
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-enabled local DNS ad and tracker filtering VPN" />
             <intent-filter><action android:name="android.net.VpnService" /></intent-filter>
         </service>
+        <activity android:name=".GmailCleanerActivity" android:exported="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true">
