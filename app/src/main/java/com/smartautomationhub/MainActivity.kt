@@ -159,7 +159,9 @@ class MainActivity : Activity() {
         addText(if(language=="hi") f.detailHi else f.detailEn)
         when(f.id) {
             "ads" -> {
-                addText(t("Private DNS में dns.adguard-dns.com सेट करने से कई वेबसाइट/ऐप विज्ञापन कम हो सकते हैं। यह YouTube/Instagram के हर विज्ञापन को ब्लॉक नहीं कर सकता।","Setting Private DNS to dns.adguard-dns.com may reduce many web/app ads. It cannot block every YouTube/Instagram ad."),14f)
+                addText(t("यह आपकी अनुमति से स्थानीय DNS VPN चालू करता है। कुछ विज्ञापन और tracker domains ब्लॉक होंगे। VPN notification हमेशा दिखेगा। YouTube/Instagram के सभी विज्ञापन ब्लॉक नहीं होंगे।","With your approval, this starts a local DNS VPN. Some ad and tracker domains will be blocked. The VPN notification stays visible. It cannot block every YouTube/Instagram ad."),14f)
+                addButton(t("DNS Ad Blocker चालू करें","Start DNS Ad Blocker")) { requestAdBlockVpn() }
+                addButton(t("Ad Blocker बंद करें","Stop Ad Blocker")) { stopAdBlockVpn() }
                 addButton(t("Private DNS सेटिंग खोलें","Open Private DNS settings")) { safeStart(Intent(Settings.ACTION_WIRELESS_SETTINGS)) }
             }
             "multi" -> addButton(t("Recent Apps खोलें","Open Recent Apps")) { toast(t("नीचे से ऊपर स्वाइप करके रुकें, फिर ऐप आइकन से Split screen चुनें।","Swipe up and hold, then choose Split screen from an app icon.")) }
@@ -214,6 +216,36 @@ class MainActivity : Activity() {
         }
         try { manager.lockNow() }
         catch (_: Exception) { toast(t("फोन लॉक नहीं हो सका।","Could not lock the phone.")) }
+    }
+
+
+    private val VPN_PERMISSION_REQUEST = 7415
+
+    private fun requestAdBlockVpn() {
+        val consent = android.net.VpnService.prepare(this)
+        if (consent != null) {
+            @Suppress("DEPRECATION")
+            startActivityForResult(consent, VPN_PERMISSION_REQUEST)
+        } else startAdBlockVpnService()
+    }
+
+    private fun startAdBlockVpnService() {
+        try {
+            val intent = Intent(this, AdBlockVpnService::class.java).setAction(AdBlockVpnService.ACTION_START)
+            if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
+            toast(t("DNS Ad Blocker चालू हो रहा है।","Starting DNS Ad Blocker."))
+        } catch (_: Exception) {
+            toast(t("VPN शुरू नहीं हुआ। अनुमति और नेटवर्क जाँचें।","Could not start VPN. Check permission and network."))
+        }
+    }
+
+    private fun stopAdBlockVpn() {
+        try {
+            startService(Intent(this, AdBlockVpnService::class.java).setAction(AdBlockVpnService.ACTION_STOP))
+            toast(t("Ad Blocker बंद करने का अनुरोध भेजा।","Sent request to stop Ad Blocker."))
+        } catch (_: Exception) {
+            toast(t("Ad Blocker बंद नहीं हो सका।","Could not stop Ad Blocker."))
+        }
     }
 
     private val VIDEO_PERMISSION_REQUEST = 7414
@@ -325,6 +357,11 @@ class MainActivity : Activity() {
     @Deprecated("Legacy result callback for Android compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == VPN_PERMISSION_REQUEST) {
+            if (resultCode == RESULT_OK) startAdBlockVpnService()
+            else toast(t("VPN अनुमति नहीं मिली। Ad Blocker चालू नहीं हुआ।","VPN permission was denied. Ad Blocker was not started."))
+            return
+        }
         if (requestCode != PICK_DUPLICATES || resultCode != RESULT_OK || data == null) return
         val uris = mutableListOf<Uri>()
         data.clipData?.let { clip -> for (i in 0 until clip.itemCount) uris.add(clip.getItemAt(i).uri) }
