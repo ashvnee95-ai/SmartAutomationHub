@@ -384,7 +384,8 @@ class MainActivity : Activity() {
                 groups.getOrPut(hash) { mutableListOf() }.add(uri to displayName(uri))
             } catch (_: Exception) { }
         }
-        val duplicates = groups.values.filter { it.size > 1 }.flatten()
+        // Keep one original file in each matching group.
+        val duplicates = groups.values.filter { it.size > 1 }.flatMap { it.drop(1) }
         if (duplicates.isEmpty()) {
             toast(t("चुनी गई फाइलों में डुप्लीकेट नहीं मिलीं।","No duplicates found in selected files.")); return
         }
