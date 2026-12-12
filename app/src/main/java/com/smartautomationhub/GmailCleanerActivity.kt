@@ -31,7 +31,7 @@ class GmailCleanerActivity : Activity() {
         super.onCreate(savedInstanceState)
         screen()
         text("Gmail Smart Cleaner", 23f)
-        text("Google अनुमति लेकर Promotions ईमेल दिखाएँ। चुने हुए ईमेल पहले Trash में जाएँगे; स्थायी deletion अपने-आप नहीं होगा।")
+        text("Google अनुमति लेकर Promotions ईमेल दिखाएँ। चुने हुए ईमेल पुष्टि के बाद हमेशा के लिए डिलीट होंगे।")
         button("Google खाते से कनेक्ट करें") { connectGmail() }
         button("Promotions ईमेल रीफ्रेश करें") {
             val token = accessToken
@@ -161,15 +161,15 @@ class GmailCleanerActivity : Activity() {
             .setTitle("Promotions: ${items.size} ईमेल")
             .setMultiChoiceItems(labels, checked) { _, which, selected -> checked[which] = selected }
             .setNeutralButton("सभी चुनें", null)
-            .setPositiveButton("चुने हुए Trash में भेजें") { _, _ ->
+            .setPositiveButton("चुने हुए Permanent Delete करें") { _, _ ->
                 val selected = items.filterIndexed { index, _ -> checked[index] }
                 if (selected.isEmpty()) {
                     toast("कोई ईमेल नहीं चुना।")
                 } else {
                     AlertDialog.Builder(this)
-                        .setMessage("${selected.size} ईमेल Trash में भेजें?")
+                        .setMessage("चेतावनी: ${selected.size} ईमेल हमेशा के लिए डिलीट होंगे। इन्हें Trash से भी वापस नहीं पाया जा सकेगा। क्या आप जारी रखना चाहते हैं?")
                         .setNegativeButton("रद्द", null)
-                        .setPositiveButton("हाँ, Trash में भेजें") { _, _ -> trashSelected(selected.map { it.first }, token) }
+                        .setPositiveButton("हाँ, हमेशा के लिए डिलीट करें") { _, _ -> permanentlyDeleteSelected(selected.map { it.first }, token) }
                         .show()
                 }
             }
@@ -188,17 +188,17 @@ class GmailCleanerActivity : Activity() {
         dialog.show()
     }
 
-    private fun trashSelected(ids: List<String>, token: String) {
+    private fun permanentlyDeleteSelected(ids: List<String>, token: String) {
         worker.execute {
             var moved = 0
             var failed = 0
             ids.forEach { id ->
                 try {
-                    requestJson("https://gmail.googleapis.com/gmail/v1/users/me/messages/$id/trash", token, "POST")
+                    requestJson("https://gmail.googleapis.com/gmail/v1/users/me/messages/$id", token, "DELETE")
                     moved++
                 } catch (_: Exception) { failed++ }
             }
-            runOnUiThread { toast("$moved ईमेल Trash में गए। असफल: $failed") }
+            runOnUiThread { toast("$moved ईमेल हमेशा के लिए डिलीट हुए। असफल: $failed") }
         }
     }
 
