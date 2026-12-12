@@ -1,9 +1,9 @@
 Smart Automation Hub - Development Build 0.4
 
-इस branch में हिंदी/English चयन, फोन पर सुरक्षित स्थानीय लॉगिन और 8 फीचर्स का डैशबोर्ड है।
+इस branch में हिंदी/English चयन, Android Keystore से सुरक्षित स्थानीय लॉगिन (लॉगिन सत्र फोन पर याद रखा जाता है) और 8 फीचर्स का डैशबोर्ड है।
 
 फीचर्स और उनकी वास्तविक स्थिति:
-1. Download Manager: सीधे HTTP/HTTPS URL को Android DownloadManager में भेजता है। DRM या लॉगिन-सुरक्षित वीडियो डाउनलोड नहीं करता।
+1. Movie Download Manager + Download Protection: सीधे HTTP/HTTPS media URL को Android DownloadManager में भेजता है; URL/filename validation, APK/EXE जैसे executable extensions पर रोक, HTTP लिंक पर चेतावनी और डाउनलोड से पहले पुष्टि। DRM या लॉगिन-सुरक्षित वीडियो डाउनलोड नहीं करता।
 2. Duplicate File Cleaner: उपयोगकर्ता द्वारा चुनी गई फाइलों का SHA-256 मिलान; हटाने से पहले पुष्टि जरूरी है।
 3. Audio Recording: स्पष्ट Start/Stop, माइक्रोफोन अनुमति, foreground service/notification और ऐप के निजी Recordings फोल्डर में सेव।
 4. Video Recording: Camera2 + MediaRecorder, कैमरा/माइक्रोफोन अनुमति, foreground service/notification और ऐप के निजी Recordings फोल्डर में सेव।
