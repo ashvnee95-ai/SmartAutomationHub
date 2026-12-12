@@ -213,7 +213,8 @@ class PhotosBackupActivity : Activity() {
             dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
                 dialog.dismiss()
                 worker.execute { cleanupSession(sessionId, token) }
-            }\n            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            }
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val selected = items.filterIndexed { index, item -> checked[index] && item.videoReady }
                 if (selected.isEmpty()) {
                     toast("डाउनलोड के लिए कोई तैयार फाइल नहीं चुनी।")
