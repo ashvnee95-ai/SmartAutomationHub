@@ -244,10 +244,15 @@ class GmailCleanerActivity : Activity() {
             readTimeout = 20000
             setRequestProperty("Authorization", "Bearer $token")
             setRequestProperty("Accept", "application/json")
-            if (method == "POST") {\n                doOutput = true\n                setRequestProperty("Content-Type", "application/json; charset=UTF-8")\n            }
+            if (method == "POST") {
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+            }
         }
         try {
-            if (method == "POST" && body != null) {\n                connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }\n            }\n            val code = connection.responseCode
+            if (method == "POST" && body != null) {
+                connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            }
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
             val body = stream?.bufferedReader()?.use { it.readText() } ?: ""
             if (code !in 200..299) throw IllegalStateException("Gmail API HTTP $code: $body")
