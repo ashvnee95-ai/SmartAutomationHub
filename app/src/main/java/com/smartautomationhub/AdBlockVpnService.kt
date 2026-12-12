@@ -210,20 +210,28 @@ class AdBlockVpnService : VpnService() {
     }
 
     private fun queryUpstream(query: ByteArray): ByteArray? {
-        var socket: DatagramSocket? = null
-        return try {
-            socket = DatagramSocket()
-            if (!protect(socket)) return null
-            socket.soTimeout = 3500
-            val server = InetAddress.getByName("1.1.1.1")
-            socket.send(DatagramPacket(query, query.size, server, 53))
-            val buffer = ByteArray(4096)
-            val reply = DatagramPacket(buffer, buffer.size)
-            socket.receive(reply)
-            buffer.copyOf(reply.length)
-        } catch (_: SocketTimeoutException) { null }
-        catch (_: Exception) { null }
-        finally { socket?.close() }
+        // Use independent protected sockets and try more than one public resolver.
+        // This keeps DNS working when a single resolver is unreachable on a Wi-Fi network.
+        val servers = listOf("1.1.1.1", "8.8.8.8", "9.9.9.9")
+        for (address in servers) {
+            var socket: DatagramSocket? = null
+            try {
+                socket = DatagramSocket()
+                if (!protect(socket)) continue
+                socket.soTimeout = 1800
+                val server = InetAddress.getByName(address)
+                socket.send(DatagramPacket(query, query.size, server, 53))
+                val buffer = ByteArray(4096)
+                val reply = DatagramPacket(buffer, buffer.size)
+                socket.receive(reply)
+                if (reply.length >= 12) return buffer.copyOf(reply.length)
+            } catch (_: Exception) {
+                // Try the next resolver rather than dropping the DNS request immediately.
+            } finally {
+                socket?.close()
+            }
+        }
+        return null
     }
 
     private fun wrapUdp(sourceIp: ByteArray, destIp: ByteArray, sourcePort: Int, destPort: Int, payload: ByteArray): ByteArray {
