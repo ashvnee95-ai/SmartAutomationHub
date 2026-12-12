@@ -1,17 +1,21 @@
-Smart Automation Hub - Starter Project
+Smart Automation Hub - Development Build 0.3
 
-यह शुरुआती Android प्रोजेक्ट है, तैयार APK नहीं।
-इसमें ऐप का नाम, हिंदी/English स्विच और 8 फीचर्स का शुरुआती डैशबोर्ड है।
-फीचर्स अभी सक्रिय नहीं हैं।
+इस शाखा में हिंदी/English चयन, स्थानीय सुरक्षित लॉगिन और 8 फीचर्स का डैशबोर्ड है।
 
-अगला चरण:
-1. प्रोजेक्ट को Android build service में डालना।
-2. APK बनाना और Oppo K13 Turbo पर टेस्ट करना।
-3. हर फीचर को उसकी Android permissions और उपलब्ध APIs के अनुसार अलग-अलग जोड़ना।
+जुड़ी हुई सुविधाएँ:
+1. Download Manager: सीधे HTTP/HTTPS URL को Android DownloadManager में भेजता है। DRM या लॉगिन-सुरक्षित वीडियो डाउनलोड नहीं करता।
+2. Duplicate File Cleaner: उपयोगकर्ता द्वारा चुनी गई फाइलों का SHA-256 मिलान; डिलीट से पहले दो बार पुष्टि।
+3. Audio Recording: स्पष्ट Start/Stop, RECORD_AUDIO अनुमति, foreground service/notification और ऐप के निजी Recordings फोल्डर में सेव।
+4. Video Recording: Camera2 + MediaRecorder, कैमरा/माइक्रोफोन अनुमति, foreground camera/microphone service/notification और ऐप के निजी Recordings फोल्डर में सेव।
+5. Anti-Theft: Google Find Hub shortcut और user-approved Device Admin के जरिए फोन को तुरंत लॉक करने का विकल्प।
+6. Ad Blocker: Private DNS सेटिंग खोलता है और AdGuard DNS विकल्प बताता है; यह VPN आधारित पूर्ण ad blocker नहीं है।
+7. Multi-Window: Android के Recents/Split-screen फीचर का उपयोग; OEM और ऐप समर्थन पर निर्भर।
+8. Gmail Smart Cleaner: Gmail Promotions review खोलता है। Gmail API/OAuth integration अभी बाकी है; ऐप अपने-आप ईमेल move या delete नहीं करता।
 
-जरूरी सीमाएँ:
+जरूरी सीमाएँ और टेस्ट:
 - YouTube/Instagram के सभी विज्ञापन हटाने की गारंटी नहीं।
-- फोन पूरी तरह बंद हो और नेटवर्क/ऑफलाइन-फाइंडिंग उपलब्ध न हो तो ट्रैकिंग संभव नहीं।
-- Gmail Cleaner के लिए Gmail account authorization चाहिए।
-- Background recording में Android का camera/microphone privacy indicator और foreground notification दिखेगा।
-- Duplicate files को हटाने से पहले user confirmation जरूरी होगी।
+- Gmail API के लिए Google Cloud OAuth client और उपयोगकर्ता की अनुमति चाहिए।
+- फोन पूरी तरह बंद हो और Find Hub/ऑफलाइन नेटवर्क उपलब्ध न हो तो tracking संभव नहीं।
+- रिकॉर्डिंग में Android के camera/microphone privacy indicators और foreground notification अपेक्षित हैं।
+- Duplicate Cleaner केवल उपयोगकर्ता द्वारा चुनी गई फाइलों को स्कैन करता है और हटाने से पहले पुष्टि लेता है।
+- GitHub Actions build सफल होना runtime/device test के बराबर नहीं है। Oppo K13 Turbo पर वास्तविक परीक्षण अभी बाकी है।
