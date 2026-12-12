@@ -117,12 +117,17 @@ class VideoRecordingService : Service() {
     private fun newRecorder(): MediaRecorder = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(this) else MediaRecorder()
 
     private fun stopCapture() {
+        val wasRecording = recorder != null
         try { session?.stopRepeating() } catch (_: Exception) { }
         try { session?.close() } catch (_: Exception) { }
         session = null
         try { camera?.close() } catch (_: Exception) { }
         camera = null
-        try { recorder?.stop() } catch (_: Exception) { output?.delete() }
+        var saved = false
+        try {
+            recorder?.stop()
+            saved = output?.let { it.exists() && it.length() > 0L } == true
+        } catch (_: Exception) { output?.delete() }
         try { recorder?.reset(); recorder?.release() } catch (_: Exception) { }
         recorder = null
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -130,7 +135,8 @@ class VideoRecordingService : Service() {
         worker?.quitSafely()
         worker = null
         handler = null
-        Toast.makeText(this, "Video saved in Smart Automation Hub/Recordings.", Toast.LENGTH_LONG).show()
+        if (saved) Toast.makeText(this, "Video saved in Smart Automation Hub/Recordings.", Toast.LENGTH_LONG).show()
+        else if (wasRecording) Toast.makeText(this, "Video could not be saved. Please try again.", Toast.LENGTH_LONG).show()
     }
 
     private fun createChannel() {
