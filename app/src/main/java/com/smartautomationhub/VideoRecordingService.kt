@@ -30,6 +30,7 @@ class VideoRecordingService : Service() {
     private var worker: HandlerThread? = null
     private var handler: Handler? = null
     private var output: File? = null
+    @Volatile private var stopRequested = false
     private val channelId = "hub_video_recording"
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -40,6 +41,7 @@ class VideoRecordingService : Service() {
 
     private fun startCapture() {
         if (camera != null || recorder != null) return
+        stopRequested = false
         createChannel()
         val stop = Intent(this, VideoRecordingService::class.java).setAction(ACTION_STOP)
         val pending = PendingIntent.getService(this, 43, stop, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -84,10 +86,12 @@ class VideoRecordingService : Service() {
 
             manager.openCamera(cameraId, object : CameraDevice.StateCallback() {
                 override fun onOpened(device: CameraDevice) {
+                    if (stopRequested || recorder !== mr) { device.close(); return }
                     camera = device
                     val surface = mr.surface
                     device.createCaptureSession(listOf(surface), object : CameraCaptureSession.StateCallback() {
                         override fun onConfigured(configured: CameraCaptureSession) {
+                            if (stopRequested || recorder !== mr || camera !== device) { configured.close(); return }
                             session = configured
                             try {
                                 val request = device.createCaptureRequest(CameraDevice.TEMPLATE_RECORD).apply {
@@ -117,6 +121,7 @@ class VideoRecordingService : Service() {
     private fun newRecorder(): MediaRecorder = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(this) else MediaRecorder()
 
     private fun stopCapture() {
+        stopRequested = true
         val wasRecording = recorder != null
         try { session?.stopRepeating() } catch (_: Exception) { }
         try { session?.close() } catch (_: Exception) { }
