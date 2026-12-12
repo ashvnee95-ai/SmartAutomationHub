@@ -157,9 +157,10 @@ class GmailCleanerActivity : Activity() {
         }
         val labels = items.map { it.second }.toTypedArray()
         val checked = BooleanArray(items.size)
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle("Promotions: ${items.size} ईमेल")
             .setMultiChoiceItems(labels, checked) { _, which, selected -> checked[which] = selected }
+            .setNeutralButton("सभी चुनें", null)
             .setPositiveButton("चुने हुए Trash में भेजें") { _, _ ->
                 val selected = items.filterIndexed { index, _ -> checked[index] }
                 if (selected.isEmpty()) {
@@ -173,7 +174,18 @@ class GmailCleanerActivity : Activity() {
                 }
             }
             .setNegativeButton("बंद", null)
-            .show()
+            .create()
+
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                for (index in checked.indices) {
+                    checked[index] = true
+                    dialog.listView.setItemChecked(index, true)
+                }
+                toast("सभी ${items.size} ईमेल चुन लिए गए।")
+            }
+        }
+        dialog.show()
     }
 
     private fun trashSelected(ids: List<String>, token: String) {
