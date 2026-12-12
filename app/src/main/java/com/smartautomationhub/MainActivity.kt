@@ -128,14 +128,14 @@ class MainActivity : Activity() {
     }
     private data class Feature(val id:String,val hi:String,val en:String,val detailHi:String,val detailEn:String)
     private val features = listOf(
-        Feature("ads","Ad Blocker","Ad Blocker","Private DNS सेटिंग खोलें। यह फोन पर विज्ञापन कम करने में मदद कर सकता है; हर ऐप/विज्ञापन ब्लॉक होने की गारंटी नहीं।","Open Private DNS settings. This may reduce ads; it cannot guarantee blocking every ad or app."),
+        Feature("ads","Ad Blocker","Ad Blocker","अनुमति लेकर DNS VPN से चुने हुए विज्ञापन और tracker domains ब्लॉक करें।","With your consent, use DNS VPN filtering to block selected ad and tracker domains."),
         Feature("multi","Multi-Window Manager","Multi-Window Manager","Recent Apps में ऐप आइकन पर टैप करके Split screen चुनें (फोन/ऐप समर्थन पर निर्भर)।","Use the app menu in Recent Apps and choose Split screen (device/app support required)."),
-        Feature("gmail","Gmail Smart Cleaner","Gmail Smart Cleaner","Gmail खोलें। ईमेल अलग लेबल में भेजने और हटाने से पहले आपकी समीक्षा की सुविधा आगे जोड़ी जाएगी।","Open Gmail. Review-before-move and bulk review workflows still need implementation."),
+        Feature("gmail","Gmail Smart Cleaner","Gmail Smart Cleaner","Gmail Promotions ईमेल की समीक्षा करें। API आधारित bulk कार्य के लिए Google OAuth setup जरूरी है।","Review Gmail Promotions. Google OAuth setup is required for API-based bulk actions."),
         Feature("download","Download Manager","Download Manager","सीधे डाउनलोड होने वाला http/https URL डालें। डाउनलोड Android की Download सेवा में जाएगा।","Enter a direct http/https URL. Android Download Manager handles the download."),
         Feature("duplicate","Duplicate File Cleaner","Duplicate File Cleaner","कई फाइलें चुनें। SHA-256 से समान फाइलें खोजें; हटाने से पहले पुष्टि होगी।","Select multiple files. SHA-256 finds identical files; deletion requires confirmation."),
         Feature("theft","Anti-Theft Protection","Anti-Theft Protection","Google Find Hub खोलें। फोन खोजने के लिए आपके Google खाते और पहले से चालू सेटिंग्स की जरूरत होगी।","Open Google Find Hub. Finding a device requires your Google account and previously enabled settings."),
-        Feature("audio","Background Audio Recording","Background Audio Recording","ऑडियो रिकॉर्डिंग इंजन अभी उपलब्ध नहीं है। इसे माइक्रोफोन अनुमति, स्पष्ट Start/Stop और स्थायी notification के साथ जोड़ा जाएगा।","Recording engine is not ready. It will require microphone permission, clear Start/Stop and an ongoing notification."),
-        Feature("video","Background Video Recording","Background Video Recording","वीडियो रिकॉर्डिंग इंजन अभी उपलब्ध नहीं है। इसे कैमरा/माइक्रोफोन अनुमति, स्पष्ट Start/Stop और स्थायी notification के साथ जोड़ा जाएगा।","Recording engine is not ready. It will require camera/microphone permission, clear Start/Stop and an ongoing notification.")
+        Feature("audio","Background Audio Recording","Background Audio Recording","माइक्रोफोन अनुमति के बाद स्पष्ट Start/Stop और स्थायी notification के साथ रिकॉर्ड करें।","Record with explicit Start/Stop, microphone permission and an ongoing notification."),
+        Feature("video","Background Video Recording","Background Video Recording","कैमरा/माइक्रोफोन अनुमति के बाद स्पष्ट Start/Stop और स्थायी notification के साथ रिकॉर्ड करें।","Record with explicit Start/Stop, camera/microphone permissions and an ongoing notification.")
     )
     private fun showDashboard() {
         if(sessionToken==null){showLogin();return}
