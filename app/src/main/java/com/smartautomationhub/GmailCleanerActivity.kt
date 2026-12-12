@@ -253,10 +253,11 @@ class GmailCleanerActivity : Activity() {
             if (method == "POST" && body != null) {
                 connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             }
+            val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-            val body = stream?.bufferedReader()?.use { it.readText() } ?: ""
-            if (code !in 200..299) throw IllegalStateException("Gmail API HTTP $code: $body")
-            return if (body.isBlank()) JSONObject() else JSONObject(body)
+            val responseBody = stream?.bufferedReader()?.use { it.readText() } ?: ""
+            if (code !in 200..299) throw IllegalStateException("Gmail API HTTP $code: $responseBody")
+            return if (responseBody.isBlank()) JSONObject() else JSONObject(responseBody)
         } finally {
             connection.disconnect()
         }
