@@ -158,7 +158,7 @@ class MainActivity : Activity() {
         addText(if(language=="hi") f.detailHi else f.detailEn)
         when(f.id) {
             "ads" -> {
-                addText(t("मजबूत DNS सूची से विज्ञापन और tracker domains ब्लॉक होंगे। VPN notification हमेशा दिखेगा। YouTube/Instagram के सभी विज्ञापन या VPN/DNS bypass करने वाले विज्ञापन पूरी तरह नहीं रुक सकते।","A broader DNS list blocks ad and tracker domains. The VPN notification remains visible. Not all YouTube/Instagram ads or ads using VPN/DNS bypass can be blocked."),14f)
+                addText(t("Screen ON पर Ad Blocker पूरी DNS filtering क्षमता से काम करेगा। Screen OFF पर भी filtering बंद नहीं होगी; DNS cache और कम background काम से बैटरी बचाने की कोशिश होगी। VPN notification हमेशा दिखेगा। YouTube/Instagram के सभी विज्ञापन या VPN/DNS bypass करने वाले विज्ञापन पूरी तरह नहीं रुक सकते।","With the screen ON, Ad Blocker uses full DNS filtering. With the screen OFF, filtering continues; DNS caching and reduced background work help save battery. The VPN notification remains visible. Not all YouTube/Instagram ads or VPN/DNS-bypassing ads can be blocked."),14f)
                 val allowInput = field(t("Allowlist: जिन domains को चलने देना है","Allowlist: domains you want to allow"))
                 val savedAllow = getSharedPreferences("hub_adblock", MODE_PRIVATE).getStringSet("allowlist", emptySet()) ?: emptySet()
                 allowInput.setText(savedAllow.joinToString(", "))
