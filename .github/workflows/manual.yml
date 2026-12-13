@@ -1,4 +1,5 @@
 name: Build SmartAutomationHub APK
+# Includes OEM compatibility validation build for Ad Blocker branch
 
 on:
   push:
