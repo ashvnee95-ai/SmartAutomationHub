@@ -190,14 +190,16 @@ jobs:
           res_target = Path("extracted/app/src/main/res")
           if res_source.exists():
               shutil.copytree(res_source, res_target, dirs_exist_ok=True)
-          # Explicitly ensure the Recent Apps accessibility XML is present in the extracted build project.
-          recent_apps_xml = Path("app/src/main/res/xml/recent_apps_accessibility_service.xml")
-          if recent_apps_xml.exists():
-              xml_target = Path("extracted/app/src/main/res/xml")
-              xml_target.mkdir(parents=True, exist_ok=True)
-              shutil.copy2(recent_apps_xml, xml_target / recent_apps_xml.name)
-          else:
-              raise Exception("Recent Apps accessibility XML missing from repository source")
+          # Remove legacy Gmail Cleaner and Multi-Window files that may still
+          # exist in the starter ZIP; these features are no longer part of the app.
+          legacy_files = [
+              Path("extracted/app/src/main/java/com/smartautomationhub/GmailCleanerActivity.kt"),
+              Path("extracted/app/src/main/java/com/smartautomationhub/RecentAppsAccessibilityService.kt"),
+              Path("extracted/app/src/main/res/xml/recent_apps_accessibility_service.xml"),
+          ]
+          for legacy_file in legacy_files:
+              if legacy_file.exists():
+                  legacy_file.unlink()
           gradle_source = Path("app/build.gradle.kts")
           if gradle_source.exists():
               Path("extracted/app/build.gradle.kts").write_text(gradle_source.read_text(encoding="utf-8"), encoding="utf-8")
