@@ -133,15 +133,13 @@ class MainActivity : Activity() {
     }
     private data class Feature(val id:String,val hi:String,val en:String,val detailHi:String,val detailEn:String)
     private val features = listOf(
-        Feature("gmail","Gmail Cleaner","Gmail Cleaner","Promotions ईमेल चुनें, सभी चुनें और पुष्टि के बाद हमेशा के लिए डिलीट करें।","Select Promotions emails, select all, and permanently delete after confirmation."),
-        Feature("multi","Multi-Window","Multi-Window","एक बार Accessibility अनुमति दें, फिर Recent Apps सीधे खोलें।","Enable Accessibility once, then open Recent Apps directly."),
-        Feature("ads","Ad Blocker","Ad Blocker","अनुमति लेकर DNS VPN से चुने हुए विज्ञापन और tracker domains ब्लॉक करें।","With your consent, use DNS VPN filtering to block selected ad and tracker domains.")
+        Feature("ads","Ad Blocker","Ad Blocker","अनुमति लेकर DNS VPN से विज्ञापन और tracker domains ब्लॉक करें।","With your consent, use DNS VPN filtering to block ad and tracker domains.")
     )
 
     private fun showDashboard() {
         if(sessionToken==null){showLogin();return}
         baseScreen("Smart Hub")
-        addText(t("आपके 3 जरूरी टूल","Your 3 essential tools"),14f,true)
+        addText(t("आपका जरूरी टूल","Your essential tool"),14f,true)
         addButton(t("भाषा बदलें / Settings","Change language / Settings")) { showLanguagePicker() }
         features.forEach { f ->
             val card=LinearLayout(this).apply {
@@ -184,21 +182,6 @@ class MainActivity : Activity() {
                     } catch (_: Exception) {
                         safeStart(Intent(Settings.ACTION_WIRELESS_SETTINGS))
                     }
-                }
-            }
-            "multi" -> {
-                addText(t("Recent Apps सीधे खोलने के लिए Android की Accessibility अनुमति एक बार चालू करनी होगी। अनुमति चालू होने के बाद नीचे का बटन Recent Apps खोलेगा।","Android Accessibility permission must be enabled once to open Recent Apps directly."),14f)
-                addButton(t("Recent Apps खोलें","Open Recent Apps")) { openRecentApps() }
-                addButton(t("Accessibility अनुमति सेट करें","Set up Accessibility permission")) {
-                    try { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-                    catch (_: Exception) { toast(t("Accessibility Settings नहीं खुलीं। फोन की Settings में Accessibility खोलें।","Could not open Accessibility Settings. Open Accessibility in phone Settings.")) }
-                }
-                addText(t("Recent Apps खुलने के बाद Smart Automation Hub कार्ड के मेन्यू से Split Screen चुनें और दूसरी ऐप चुनें। Split Screen उपलब्ध होना ColorOS और चुनी गई ऐप पर निर्भर है।","After Recent Apps opens, choose Split Screen from the Smart Automation Hub card menu and select the second app. Availability depends on ColorOS and the selected app."),13f)
-            }
-            "gmail" -> {
-                addText(t("Google से Gmail अनुमति लेकर Promotions ईमेल दिखाएँ। चुने हुए संदेश पुष्टि के बाद हमेशा के लिए डिलीट होंगे।","Authorize Gmail access to review Promotions. Selected messages are permanently deleted after confirmation."),14f)
-                addButton(t("Gmail से कनेक्ट करें / ईमेल देखें","Connect Gmail / Review emails")) {
-                    safeStart(Intent(this, GmailCleanerActivity::class.java))
                 }
             }
             "download" -> showDownloadForm()
@@ -491,22 +474,6 @@ class MainActivity : Activity() {
         } catch (_: Exception) {
         } finally { cursor?.close() }
         return name
-    }
-
-    private fun openRecentApps() {
-        val expected = ComponentName(this, RecentAppsAccessibilityService::class.java).flattenToString()
-        val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
-            ?.split(':')?.any { it.equals(expected, ignoreCase = true) } == true
-        if (!enabled) {
-            toast(t("पहले Accessibility अनुमति चालू करें। फिर Recent Apps बटन सीधे काम करेगा।","Enable Accessibility permission first. Then the Recent Apps button works directly."))
-            try { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-            catch (_: Exception) { toast(t("फोन की Settings में Accessibility खोलें।","Open Accessibility in phone Settings.")) }
-            return
-        }
-        val service = RecentAppsAccessibilityService.instance
-        if (service?.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_RECENTS) != true) {
-            toast(t("Recent Apps नहीं खुलीं। Accessibility सेवा को Settings में बंद करके फिर चालू करें।","Could not open Recent Apps. Toggle the Accessibility service off and on in Settings."))
-        }
     }
 
     private fun openPackageOrMarket(pkg:String) {
