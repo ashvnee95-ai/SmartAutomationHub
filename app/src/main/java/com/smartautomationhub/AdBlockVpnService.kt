@@ -17,6 +17,7 @@ import java.net.SocketTimeoutException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.ConcurrentHashMap
 
 class AdBlockVpnService : VpnService() {
     @Volatile private var running = false
@@ -47,6 +48,9 @@ class AdBlockVpnService : VpnService() {
     @Volatile private var allowlist: Set<String> = emptySet()
     @Volatile private var remoteBlocked: Set<String> = emptySet()
     private val blockedCounter = AtomicInteger(0)
+    private data class CachedDnsResponse(val bytes: ByteArray, val expiresAt: Long)
+    private val dnsCache = ConcurrentHashMap<String, CachedDnsResponse>()
+    @Volatile private var lastStatsPersistAt = 0L
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) { stopVpn(); return START_NOT_STICKY }
@@ -98,6 +102,10 @@ class AdBlockVpnService : VpnService() {
 
     /** Refresh a maintained hosts list before establishing the VPN; cached data remains as fallback. */
     private fun refreshRemoteBlocklist() {
+        val stats = getSharedPreferences("hub_adblock_stats", MODE_PRIVATE)
+        val lastUpdated = stats.getLong("blocklist_updated_at", 0L)
+        if (System.currentTimeMillis() - lastUpdated < 24L * 60L * 60L * 1000L) return
+
         var connection: java.net.HttpURLConnection? = null
         try {
             connection = (java.net.URL("https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts").openConnection()
@@ -166,10 +174,26 @@ class AdBlockVpnService : VpnService() {
         val isAllowed = matchesDomain(domain, allowlist)
         val isBlocked = !isAllowed && (matchesDomain(domain, blocked) || matchesDomain(domain, remoteBlocked))
         if (isBlocked) {
-            val count = blockedCounter.incrementAndGet()
-            if (count % 5 == 0) getSharedPreferences("hub_adblock_stats", MODE_PRIVATE).edit().putInt("blocked_count", count).apply()
+            blockedCounter.incrementAndGet()
+            persistStatsIfDue()
         }
-        val dnsResponse = if (isBlocked) makeBlockedResponse(dns) else queryUpstream(dns) ?: return null
+        val cacheKey = domain + ":" + dns.copyOfRange(2, dns.size).contentToString()
+        val now = System.currentTimeMillis()
+        val cached = dnsCache[cacheKey]
+        val dnsResponse = if (cached != null && cached.expiresAt > now) {
+            cached.bytes.copyOf().also {
+                it[0] = dns[0]
+                it[1] = dns[1]
+            }
+        } else {
+            val fresh = if (isBlocked) makeBlockedResponse(dns) else queryUpstream(dns) ?: return null
+            if (dnsCache.size >= 2048) {
+                dnsCache.entries.removeIf { it.value.expiresAt <= now }
+                if (dnsCache.size >= 2048) dnsCache.keys.take(512).forEach { dnsCache.remove(it) }
+            }
+            dnsCache[cacheKey] = CachedDnsResponse(fresh.copyOf(), now + 60_000L)
+            fresh
+        }
         val sourceIp = data.copyOfRange(12, 16)
         val destIp = data.copyOfRange(16, 20)
         return wrapUdp(sourceIp = destIp, destIp = sourceIp, sourcePort = 53, destPort = sourcePort, payload = dnsResponse)
@@ -268,12 +292,23 @@ class AdBlockVpnService : VpnService() {
 
     private fun stopVpn() {
         running = false
-        getSharedPreferences("hub_adblock_stats", MODE_PRIVATE).edit().putInt("blocked_count", blockedCounter.get()).apply()
+        persistStatsIfDue(force = true)
+        dnsCache.clear()
         try { tunnel?.close() } catch (_: Exception) { }
         tunnel = null
         worker = null
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
+    }
+
+    private fun persistStatsIfDue(force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (force || now - lastStatsPersistAt >= 30_000L) {
+            getSharedPreferences("hub_adblock_stats", MODE_PRIVATE).edit()
+                .putInt("blocked_count", blockedCounter.get())
+                .apply()
+            lastStatsPersistAt = now
+        }
     }
 
     private fun createChannel() {
