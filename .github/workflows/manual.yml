@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - ashvnee95-ai-patch-1
+      - adblock-oem-compat
   workflow_dispatch:
 
 permissions:
