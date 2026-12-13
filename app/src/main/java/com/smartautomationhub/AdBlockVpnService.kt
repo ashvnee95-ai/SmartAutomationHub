@@ -91,6 +91,10 @@ class AdBlockVpnService : VpnService() {
                     .addAddress("10.88.0.2", 32)
                     .addDnsServer("10.88.0.1")
                     .addRoute("10.88.0.1", 32)
+                    // IPv6 DNS endpoint: allows Android devices and apps preferring IPv6 DNS to use the filter too.
+                    .addAddress("fd88:88::2", 128)
+                    .addDnsServer("fd88:88::1")
+                    .addRoute("fd88:88::1", 128)
                     .establish() ?: throw IllegalStateException("VPN permission not granted")
                 tunnel = fd
                 if (running) processPackets(fd)
@@ -161,15 +165,43 @@ class AdBlockVpnService : VpnService() {
     }
 
     private fun handleDnsPacket(data: ByteArray, length: Int): ByteArray? {
-        if (length < 28 || (data[0].toInt() and 0xF0) != 0x40) return null
-        val ihl = (data[0].toInt() and 0x0F) * 4
-        if (ihl < 20 || length < ihl + 8 || data[9].toInt() != 17) return null
-        val udp = ByteBuffer.wrap(data, ihl, length - ihl).order(ByteOrder.BIG_ENDIAN)
-        val sourcePort = udp.short.toInt() and 0xffff
-        val destPort = udp.short.toInt() and 0xffff
-        val udpLength = udp.short.toInt() and 0xffff
-        if (destPort != 53 || udpLength < 20 || length < ihl + udpLength) return null
-        val dns = data.copyOfRange(ihl + 8, ihl + udpLength)
+        if (length < 28) return null
+        val version = (data[0].toInt() ushr 4) and 0x0f
+        val isV4 = version == 4
+        val isV6 = version == 6
+        if (!isV4 && !isV6) return null
+
+        val ipHeaderLength: Int
+        val sourceIp: ByteArray
+        val destIp: ByteArray
+        val sourcePort: Int
+        val udpLength: Int
+        if (isV4) {
+            ipHeaderLength = (data[0].toInt() and 0x0f) * 4
+            if (ipHeaderLength < 20 || length < ipHeaderLength + 8 ||
+                (data[9].toInt() and 0xff) != 17) return null
+            sourceIp = data.copyOfRange(12, 16)
+            destIp = data.copyOfRange(16, 20)
+            val udp = ByteBuffer.wrap(data, ipHeaderLength, length - ipHeaderLength).order(ByteOrder.BIG_ENDIAN)
+            sourcePort = udp.short.toInt() and 0xffff
+            val destPort = udp.short.toInt() and 0xffff
+            udpLength = udp.short.toInt() and 0xffff
+            if (destPort != 53 || udpLength < 20 || length < ipHeaderLength + udpLength) return null
+        } else {
+            // Handle ordinary IPv6 UDP DNS packets. Extension-header chains and TCP DNS are not
+            // intercepted here; they are deliberately left untouched rather than misparsed.
+            ipHeaderLength = 40
+            if (length < 48 || (data[6].toInt() and 0xff) != 17) return null
+            sourceIp = data.copyOfRange(8, 24)
+            destIp = data.copyOfRange(24, 40)
+            val udp = ByteBuffer.wrap(data, 40, length - 40).order(ByteOrder.BIG_ENDIAN)
+            sourcePort = udp.short.toInt() and 0xffff
+            val destPort = udp.short.toInt() and 0xffff
+            udpLength = udp.short.toInt() and 0xffff
+            if (destPort != 53 || udpLength < 20 || length < 40 + udpLength) return null
+        }
+
+        val dns = data.copyOfRange(ipHeaderLength + 8, ipHeaderLength + udpLength)
         val domain = readQuestionName(dns) ?: return null
         val isAllowed = matchesDomain(domain, allowlist)
         val isBlocked = !isAllowed && (matchesDomain(domain, blocked) || matchesDomain(domain, remoteBlocked))
@@ -194,9 +226,11 @@ class AdBlockVpnService : VpnService() {
             dnsCache[cacheKey] = CachedDnsResponse(fresh.copyOf(), now + 60_000L)
             fresh
         }
-        val sourceIp = data.copyOfRange(12, 16)
-        val destIp = data.copyOfRange(16, 20)
-        return wrapUdp(sourceIp = destIp, destIp = sourceIp, sourcePort = 53, destPort = sourcePort, payload = dnsResponse)
+        return if (isV4) {
+            wrapUdp(sourceIp = destIp, destIp = sourceIp, sourcePort = 53, destPort = sourcePort, payload = dnsResponse)
+        } else {
+            wrapUdpV6(sourceIp = destIp, destIp = sourceIp, sourcePort = 53, destPort = sourcePort, payload = dnsResponse)
+        }
     }
 
     private fun matchesDomain(domain: String, domains: Set<String>): Boolean {
@@ -274,6 +308,35 @@ class AdBlockVpnService : VpnService() {
         out.position(20)
         out.putShort(sourcePort.toShort()); out.putShort(destPort.toShort()); out.putShort(udpLength.toShort()); out.putShort(0.toShort())
         out.put(payload)
+        return out.array()
+    }
+
+    /** Build an IPv6 UDP response with the mandatory UDP pseudo-header checksum. */
+    private fun wrapUdpV6(sourceIp: ByteArray, destIp: ByteArray, sourcePort: Int, destPort: Int, payload: ByteArray): ByteArray {
+        val udpLength = 8 + payload.size
+        val out = ByteBuffer.allocate(40 + udpLength).order(ByteOrder.BIG_ENDIAN)
+        out.putInt(0x60000000)
+        out.putShort(udpLength.toShort())
+        out.put(17.toByte()) // UDP; no IPv6 extension headers in this response
+        out.put(64.toByte())
+        out.put(sourceIp)
+        out.put(destIp)
+        val udpStart = 40
+        out.putShort(sourcePort.toShort())
+        out.putShort(destPort.toShort())
+        out.putShort(udpLength.toShort())
+        out.putShort(0)
+        out.put(payload)
+
+        val pseudo = ByteBuffer.allocate(40 + udpLength).order(ByteOrder.BIG_ENDIAN)
+        pseudo.put(sourceIp)
+        pseudo.put(destIp)
+        pseudo.putInt(udpLength)
+        pseudo.put(byteArrayOf(0, 0, 0, 17))
+        pseudo.put(out.array(), udpStart, udpLength)
+        var udpChecksum = checksum(pseudo.array(), 0, pseudo.capacity())
+        if (udpChecksum == 0) udpChecksum = 0xffff
+        out.putShort(udpStart + 6, udpChecksum.toShort())
         return out.array()
     }
 
