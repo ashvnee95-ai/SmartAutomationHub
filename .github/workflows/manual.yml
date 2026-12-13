@@ -190,6 +190,14 @@ jobs:
           res_target = Path("extracted/app/src/main/res")
           if res_source.exists():
               shutil.copytree(res_source, res_target, dirs_exist_ok=True)
+          # Explicitly ensure the Recent Apps accessibility XML is present in the extracted build project.
+          recent_apps_xml = Path("app/src/main/res/xml/recent_apps_accessibility_service.xml")
+          if recent_apps_xml.exists():
+              xml_target = Path("extracted/app/src/main/res/xml")
+              xml_target.mkdir(parents=True, exist_ok=True)
+              shutil.copy2(recent_apps_xml, xml_target / recent_apps_xml.name)
+          else:
+              raise Exception("Recent Apps accessibility XML missing from repository source")
           gradle_source = Path("app/build.gradle.kts")
           if gradle_source.exists():
               Path("extracted/app/build.gradle.kts").write_text(gradle_source.read_text(encoding="utf-8"), encoding="utf-8")
