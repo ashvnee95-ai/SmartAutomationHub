@@ -134,7 +134,7 @@ class MainActivity : Activity() {
     private data class Feature(val id:String,val hi:String,val en:String,val detailHi:String,val detailEn:String)
     private val features = listOf(
         Feature("gmail","Gmail Cleaner","Gmail Cleaner","Promotions ईमेल चुनें, सभी चुनें और पुष्टि के बाद हमेशा के लिए डिलीट करें।","Select Promotions emails, select all, and permanently delete after confirmation."),
-        Feature("multi","Multi-Window","Multi-Window","OPPO/ColorOS में Split Screen चलाने के आसान निर्देश।","Simple instructions for using Split Screen on OPPO/ColorOS."),
+        Feature("multi","Multi-Window","Multi-Window","एक बार Accessibility अनुमति दें, फिर Recent Apps सीधे खोलें।","Enable Accessibility once, then open Recent Apps directly."),
         Feature("ads","Ad Blocker","Ad Blocker","अनुमति लेकर DNS VPN से चुने हुए विज्ञापन और tracker domains ब्लॉक करें।","With your consent, use DNS VPN filtering to block selected ad and tracker domains.")
     )
 
@@ -187,17 +187,13 @@ class MainActivity : Activity() {
                 }
             }
             "multi" -> {
-                addText(t("महत्वपूर्ण: Android किसी सामान्य ऐप को खुद से Recent Apps या Split Screen जबरन चालू करने की अनुमति नहीं देता। यह स्क्रीन आपको सही तरीके से फीचर इस्तेमाल करने में मदद करेगी।","Important: Android does not let an ordinary app force-open Recents or force-enable split screen. This screen guides you through the supported system steps."),14f)
-                addButton(t("Split Screen शुरू करने के चरण देखें","Show Split Screen steps")) {
-                    AlertDialog.Builder(this)
-                        .setTitle(t("OPPO / ColorOS में Split Screen","Split Screen on OPPO / ColorOS"))
-                        .setMessage(t("1. इस ऐप को खुला रहने दें।\n2. स्क्रीन के नीचे से ऊपर स्वाइप करें और बीच में रुकें (Recent Apps)।\n3. Smart Automation Hub के कार्ड पर ऊपर दिख रहे तीन डॉट या ऐप आइकन पर टैप करें।\n4. Split Screen चुनें।\n5. दूसरी ऐप चुनें।\n\nअगर Split Screen विकल्प नहीं दिखता, तो ColorOS उस ऐप या मौजूदा स्थिति में इसकी अनुमति नहीं दे रहा है। कुछ ऐप Split Screen सपोर्ट नहीं करते।","1. Keep this app open.\n2. Swipe up from the bottom and pause to open Recent Apps.\n3. Tap the three dots or app icon on the Smart Automation Hub card.\n4. Choose Split Screen.\n5. Select the second app.\n\nIf Split Screen is missing, ColorOS may not allow it for that app or current state. Some apps do not support split screen."))
-                        .setPositiveButton(t("समझ गया","Got it"), null)
-                        .show()
+                addText(t("Recent Apps सीधे खोलने के लिए Android की Accessibility अनुमति एक बार चालू करनी होगी। अनुमति चालू होने के बाद नीचे का बटन Recent Apps खोलेगा।","Android Accessibility permission must be enabled once to open Recent Apps directly."),14f)
+                addButton(t("Recent Apps खोलें","Open Recent Apps")) { openRecentApps() }
+                addButton(t("Accessibility अनुमति सेट करें","Set up Accessibility permission")) {
+                    try { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                    catch (_: Exception) { toast(t("Accessibility Settings नहीं खुलीं। फोन की Settings में Accessibility खोलें।","Could not open Accessibility Settings. Open Accessibility in phone Settings.")) }
                 }
-                addButton(t("फोन की App Info खोलें","Open app info")) {
-                    safeStart(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + packageName)))
-                }
+                addText(t("Recent Apps खुलने के बाद Smart Automation Hub कार्ड के मेन्यू से Split Screen चुनें और दूसरी ऐप चुनें। Split Screen उपलब्ध होना ColorOS और चुनी गई ऐप पर निर्भर है।","After Recent Apps opens, choose Split Screen from the Smart Automation Hub card menu and select the second app. Availability depends on ColorOS and the selected app."),13f)
             }
             "gmail" -> {
                 addText(t("Google से Gmail अनुमति लेकर Promotions ईमेल दिखाएँ। चुने हुए संदेश पुष्टि के बाद हमेशा के लिए डिलीट होंगे।","Authorize Gmail access to review Promotions. Selected messages are permanently deleted after confirmation."),14f)
@@ -495,6 +491,22 @@ class MainActivity : Activity() {
         } catch (_: Exception) {
         } finally { cursor?.close() }
         return name
+    }
+
+    private fun openRecentApps() {
+        val expected = ComponentName(this, RecentAppsAccessibilityService::class.java).flattenToString()
+        val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+            ?.split(':')?.any { it.equals(expected, ignoreCase = true) } == true
+        if (!enabled) {
+            toast(t("पहले Accessibility अनुमति चालू करें। फिर Recent Apps बटन सीधे काम करेगा।","Enable Accessibility permission first. Then the Recent Apps button works directly."))
+            try { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+            catch (_: Exception) { toast(t("फोन की Settings में Accessibility खोलें।","Open Accessibility in phone Settings.")) }
+            return
+        }
+        val service = RecentAppsAccessibilityService.instance
+        if (service?.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_RECENTS) != true) {
+            toast(t("Recent Apps नहीं खुलीं। Accessibility सेवा को Settings में बंद करके फिर चालू करें।","Could not open Recent Apps. Toggle the Accessibility service off and on in Settings."))
+        }
     }
 
     private fun openPackageOrMarket(pkg:String) {
