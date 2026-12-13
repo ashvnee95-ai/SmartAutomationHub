@@ -34,6 +34,10 @@ class AdBlockVpnService : VpnService() {
         "criteo.com", "criteo.net", "adsrvr.org", "revcontent.com", "mgid.com", "zemanta.com",
         "smartadserver.com", "rubiconproject.com", "openx.net", "pubmatic.com", "sharethrough.com",
         "triplelift.com", "indexexchange.com", "casalemedia.com", "33across.com", "sovrn.com",
+        "ad-delivery.net", "adserver.com", "adserver.org", "adtech.de", "adtechus.com",
+        "advertising.com", "adnxs-simple.com", "adsafeprotected.com", "adsymptotic.com",
+        "contextweb.com", " lijit.com", "media.net", "moatads.com", " monetate.net",
+        "yieldmo.com", "yieldmanager.com", "zemanta.com", "zedo.com", "zedo.net",
         "lijit.com", "advertising.com", "quantserve.com", "hotjar.com", "mouseflow.com",
         "fullstory.com", "analytics.tiktok.com", "ads.tiktok.com", "ads-twitter.com",
         "ads.linkedin.com", "ads.snapchat.com", "snapads.com", "stats.g.doubleclick.net",
@@ -212,7 +216,7 @@ class AdBlockVpnService : VpnService() {
     private fun queryUpstream(query: ByteArray): ByteArray? {
         // Use independent protected sockets and try more than one public resolver.
         // This keeps DNS working when a single resolver is unreachable on a Wi-Fi network.
-        val servers = listOf("1.1.1.1", "8.8.8.8", "9.9.9.9")
+        val servers = listOf("1.1.1.1", "1.0.0.1", "8.8.8.8", "8.8.4.4", "9.9.9.9")
         for (address in servers) {
             var socket: DatagramSocket? = null
             try {
