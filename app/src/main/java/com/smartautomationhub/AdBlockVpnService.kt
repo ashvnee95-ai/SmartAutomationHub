@@ -241,12 +241,14 @@ class AdBlockVpnService : VpnService() {
         // Use independent protected sockets and try more than one public resolver.
         // This keeps DNS working when a single resolver is unreachable on a Wi-Fi network.
         val servers = listOf("1.1.1.1", "1.0.0.1", "8.8.8.8", "8.8.4.4", "9.9.9.9")
-        for (address in servers) {
+        for ((index, address) in servers.withIndex()) {
             var socket: DatagramSocket? = null
             try {
                 socket = DatagramSocket()
                 if (!protect(socket)) continue
-                socket.soTimeout = 1800
+                // Keep a reliable fallback chain, but avoid long waits when a resolver
+                // is unreachable. The first resolver gets a little more time.
+                socket.soTimeout = if (index == 0) 1400 else 900
                 val server = InetAddress.getByName(address)
                 socket.send(DatagramPacket(query, query.size, server, 53))
                 val buffer = ByteArray(4096)
