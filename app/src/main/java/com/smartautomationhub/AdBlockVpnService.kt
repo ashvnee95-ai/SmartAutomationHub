@@ -51,6 +51,8 @@ class AdBlockVpnService : VpnService() {
     private data class CachedDnsResponse(val bytes: ByteArray, val expiresAt: Long)
     private val dnsCache = ConcurrentHashMap<String, CachedDnsResponse>()
     @Volatile private var lastStatsPersistAt = 0L
+    // Remember the resolver that last answered successfully to avoid repeated timeouts on this network.
+    @Volatile private var preferredDnsServer = "1.1.1.1"
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) { stopVpn(); return START_NOT_STICKY }
@@ -158,8 +160,13 @@ class AdBlockVpnService : VpnService() {
                 if (n <= 0) continue
                 val response = handleDnsPacket(packet, n) ?: continue
                 output.write(response)
+            } catch (_: java.io.IOException) {
+                // A closed/broken TUN descriptor must not spin in a tight loop and drain the battery.
+                if (running) stopVpn()
+                break
             } catch (_: Exception) {
-                if (running) continue else break
+                // Ignore a malformed individual packet; the next packet can still be processed.
+                continue
             }
         }
     }
@@ -272,21 +279,25 @@ class AdBlockVpnService : VpnService() {
     }
 
     private fun queryUpstream(query: ByteArray): ByteArray? {
-        // Use independent protected sockets and try more than one public resolver.
-        // This keeps DNS working when a single resolver is unreachable on a Wi-Fi network.
-        val servers = listOf("1.1.1.1", "1.0.0.1", "8.8.8.8", "8.8.4.4", "9.9.9.9")
+        // Prefer the last resolver that succeeded on this network. Keep independent
+        // fallback resolvers so DNS continues to work when a provider is unreachable.
+        val fallbackServers = listOf("1.1.1.1", "1.0.0.1", "8.8.8.8", "8.8.4.4", "9.9.9.9")
+        val servers = (listOf(preferredDnsServer) + fallbackServers).distinct()
         for (address in servers) {
             var socket: DatagramSocket? = null
             try {
                 socket = DatagramSocket()
                 if (!protect(socket)) continue
-                socket.soTimeout = 1800
+                socket.soTimeout = 1500
                 val server = InetAddress.getByName(address)
                 socket.send(DatagramPacket(query, query.size, server, 53))
                 val buffer = ByteArray(4096)
                 val reply = DatagramPacket(buffer, buffer.size)
                 socket.receive(reply)
-                if (reply.length >= 12) return buffer.copyOf(reply.length)
+                if (reply.length >= 12) {
+                    preferredDnsServer = address
+                    return buffer.copyOf(reply.length)
+                }
             } catch (_: Exception) {
                 // Try the next resolver rather than dropping the DNS request immediately.
             } finally {
